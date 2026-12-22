@@ -1,0 +1,33 @@
+.github/workflows/release.yml
+  s_d36aeae4ce9953::t_cf963843a52ad5 1-83
+README.md
+  s_d36aeae4ce9953::t_2dfb044c49d0bc 3,5-7,9,11-15,17,19,21-23,27,31,33,35,37,43-45,47,49,51-52,54,56-59,61,63-64,66,68
+README.en.md
+  s_d36aeae4ce9953::t_2a5abb8654cd8e 1-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "492d948dbeb8229934293ffa86203fae1b37edc1",
+  "prompts": {},
+  "humans": {
+    "h_677957ad5aa2e4": {
+      "author": "chenai02 <chenai02@users.noreply.github.com>"
+    }
+  },
+  "sessions": {
+    "s_d36aeae4ce9953": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d645fb40dffeIiIMswfoI9ffDV",
+        "model": "deepseek-v4.1-flash-1214"
+      },
+      "human_author": "chenai02 <chenai02@users.noreply.github.com>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4.1-flash-1214":{"additions":193,"deletions":192}},
+        "stats_total_additions": 193,
+        "stats_total_deletions": 192
+      }
+    }
+  }
+}

@@ -1,6 +1,5 @@
-//! Build-time payload: fetch `@deveco/deveco-cli-common` from npm (or from the
-//! vendored tarball under `vendor/`), prune what `serve lsp` does not need, and
-//! embed it as a compressed tar.gz.
+//! Build-time payload: fetch the latest `@deveco/deveco-cli-common` from npm,
+//! prune what `serve lsp` does not need, and embed it as a compressed tar.gz.
 //!
 //! The binary extracts the archive on first use, so end users never download
 //! devecocli at runtime. Requirements at build time: Node.js/npm and network
@@ -27,10 +26,6 @@ macro_rules! build_note {
 const PACKAGE: &str = "@deveco/deveco-cli-common";
 const ARCHIVE_NAME: &str = "devecocli.tar.gz";
 const VERSION_NAME: &str = "devecocli.version";
-/// Pre-built patched devecocli tarball (used when present, before falling back
-/// to `npm install @deveco/deveco-cli-common@latest`). Keeps CI/offline builds
-/// on the same embedded runtime as the local release.
-const VENDORED_PACKAGE: &str = "vendor/deveco-deveco-cli-common-1.3.15-alpha.tgz";
 
 /// Payload paths (relative to the staged install root) that `serve lsp` does
 /// not use and that would otherwise bloat the binary. Verified that
@@ -42,18 +37,6 @@ const VENDORED_PACKAGE: &str = "vendor/deveco-deveco-cli-common-1.3.15-alpha.tgz
 const PRUNED: &[&str] = &[
     "node_modules/@deveco/deveco-cli-knowledgebase",
     "node_modules/@deveco/deveco-cli-common/skills",
-    // Pulled in by the local CLI package's testing/knowledgebase extras but not
-    // used by `serve lsp` (keeps the payload close to the 0.2.0 footprint).
-    "node_modules/@autotest/agent",
-    "node_modules/@sqlite.org/sqlite-wasm",
-    "node_modules/@webgpu/types",
-    "node_modules/argparse",
-    "node_modules/canvaskit-wasm",
-    "node_modules/jieba-wasm",
-    "node_modules/jpeg-js",
-    "node_modules/js-yaml",
-    "node_modules/pend",
-    "node_modules/yauzl",
 ];
 
 fn main() {
@@ -61,9 +44,6 @@ fn main() {
     println!("cargo:rerun-if-env-changed=ARKTS_LSP_DEVECOCOLI_VERSION");
     println!("cargo:rerun-if-env-changed=ARKTS_LSP_REFRESH_DEVECOCOLI");
     println!("cargo:rerun-if-env-changed=ARKTS_LSP_DEVECOCOLI_DIR");
-    if Path::new(VENDORED_PACKAGE).is_file() {
-        println!("cargo:rerun-if-changed={VENDORED_PACKAGE}");
-    }
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR is set by cargo"));
     let archive_path = out_dir.join(ARCHIVE_NAME);
@@ -88,15 +68,10 @@ fn main() {
     let custom_dir = env::var("ARKTS_LSP_DEVECOCOLI_DIR")
         .ok()
         .filter(|value| !value.trim().is_empty());
-    let vendored = Path::new(VENDORED_PACKAGE);
     let (staging, prune) = match custom_dir {
         Some(dir) => {
             build_note!("  using ARKTS_LSP_DEVECOCOLI_DIR={dir}");
             (PathBuf::from(dir), false)
-        }
-        None if vendored.is_file() => {
-            build_note!("  using vendored payload {VENDORED_PACKAGE}");
-            (fetch_via_tarball(&out_dir, vendored), true)
         }
         None => (fetch_via_npm(&out_dir), true),
     };
@@ -192,37 +167,13 @@ fn fetch_via_npm(out_dir: &Path) -> PathBuf {
         .unwrap_or_else(|| "latest".to_string());
     let spec = format!("{PACKAGE}@{requested}");
     build_note!("  fetching {spec} from npm (build-time only) ...");
-    install_with_npm(&stage, &spec, "npm install");
-    stage
-}
 
-/// Install the vendored local tarball into `OUT_DIR/devecocli-stage` (still
-/// resolving its runtime dependencies from npm).
-fn fetch_via_tarball(out_dir: &Path, tarball: &Path) -> PathBuf {
-    let stage = out_dir.join("devecocli-stage");
-    let _ = fs::remove_dir_all(&stage);
-    fs::create_dir_all(&stage).expect("create staging dir");
-
-    let tarball = fs::canonicalize(tarball).unwrap_or_else(|_| tarball.to_path_buf());
-    let mut spec = tarball.to_string_lossy().into_owned();
-    // `fs::canonicalize` returns a `\\?\` verbatim path on Windows, which npm
-    // cannot open; strip it so `npm install <tgz>` receives a normal path.
-    if cfg!(windows) {
-        if let Some(stripped) = spec.strip_prefix(r"\\?\") {
-            spec = stripped.to_string();
-        }
-    }
-    install_with_npm(&stage, &spec, "vendored package install");
-    stage
-}
-
-fn install_with_npm(stage: &Path, spec: &str, label: &str) {
     let npm = if cfg!(windows) { "npm.cmd" } else { "npm" };
     let status = Command::new(npm)
         .arg("install")
         .arg("--prefix")
-        .arg(stage)
-        .arg(spec)
+        .arg(&stage)
+        .arg(&spec)
         .args(["--omit=dev", "--no-audit", "--no-fund", "--no-progress"])
         .status();
     let status = match status {
@@ -233,8 +184,9 @@ fn install_with_npm(stage: &Path, spec: &str, label: &str) {
         ),
     };
     if !status.success() {
-        panic!("{label} {spec} failed with {status}");
+        panic!("npm install {spec} failed with {status}");
     }
+    stage
 }
 
 /// Archive `node_modules` as a gzip-compressed tarball.

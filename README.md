@@ -33,8 +33,6 @@ sh scripts/install.sh
 ```
 脚本会完成：检查环境 → 构建（`build.rs` 拉取/裁剪/嵌入 devecocli）→ 编译 → 安装到 cargo bin → 校验版本。可选参数：`-Refresh`/`--refresh`、`-DevecoVersion`/`--deveco-version`、`-Test`/`--test`。
 
-如仓库存在 `vendor/deveco-deveco-cli-common-*.tgz`，`build.rs` 会优先使用该本地 tarball 作为内嵌 devecocli 载荷（仍会安装其运行时依赖并执行裁剪），无需发布到 npm；覆盖缓存请设置 `ARKTS_LSP_REFRESH_DEVECOCOLI=1`。
-
 也可手动构建：`cargo install --path . --force`。
 
 **运行要求**：已安装 DevEco Studio 或 HarmonyOS Command Line Tools。首次启动会把内嵌载荷解压到 `%LOCALAPPDATA%\arkts-lsp\devecocli\<version>`（Windows）或 `~/.cache/arkts-lsp/devecocli/<version>`（macOS/Linux）。

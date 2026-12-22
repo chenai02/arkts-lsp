@@ -33,8 +33,6 @@ sh scripts/install.sh
 ```
 The script checks prerequisites, builds (`build.rs` fetches/prunes/embeds devecocli), compiles, installs into cargo's bin directory, and verifies the version. Options: `-Refresh`/`--refresh`, `-DevecoVersion`/`--deveco-version`, `-Test`/`--test`.
 
-If `vendor/deveco-deveco-cli-common-*.tgz` exists, `build.rs` uses that local tarball as the embedded devecocli payload (runtime dependencies are still installed and pruned), so no npm publish is needed; set `ARKTS_LSP_REFRESH_DEVECOCOLI=1` to bypass a cached archive.
-
 Or build manually: `cargo install --path . --force`.
 
 **Runtime requirement**: DevEco Studio or HarmonyOS Command Line Tools must be installed. On first launch the embedded payload is extracted to `%LOCALAPPDATA%\arkts-lsp\devecocli\<version>` (Windows) or `~/.cache/arkts-lsp/devecocli/<version>` (macOS/Linux).

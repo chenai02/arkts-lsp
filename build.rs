@@ -66,6 +66,7 @@ fn main() {
     }
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR is set by cargo"));
+    fs::create_dir_all(&out_dir).expect("create OUT_DIR");
     let archive_path = out_dir.join(ARCHIVE_NAME);
     let version_path = out_dir.join(VERSION_NAME);
 
@@ -239,9 +240,16 @@ fn install_with_npm(stage: &Path, spec: &str, label: &str) {
 
 /// Archive `node_modules` as a gzip-compressed tarball.
 fn archive_node_modules(node_modules: &Path, archive_path: &Path) -> std::io::Result<()> {
+    if let Some(parent) = archive_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
     let file = fs::File::create(archive_path)?;
     let encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
     let mut builder = tar::Builder::new(encoder);
+    // Archive symlinks (e.g. node_modules/.bin entries left dangling after
+    // pruning) as links instead of following them, which fails on Linux/macOS
+    // with ENOENT when a pruned package's bin link is encountered.
+    builder.follow_symlinks(false);
     builder.append_dir_all("node_modules", node_modules)?;
     let encoder = builder.into_inner()?;
     encoder.finish()?;

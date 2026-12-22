@@ -78,6 +78,14 @@ jobs:
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+          notes_file=".github/release-notes/${tag}.md"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if [ -f "$notes_file" ]; then
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file "$notes_file"
+            fi
+          elif [ -f "$notes_file" ]; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "$tag" --notes-file "$notes_file"
+          else
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "$tag" --generate-notes
+          fi
           gh release upload "$tag" dist/* --repo "$GITHUB_REPOSITORY" --clobber

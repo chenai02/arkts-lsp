@@ -15,6 +15,7 @@
 //! and sync output go to stderr.
 
 mod discovery;
+mod highlight;
 mod payload;
 mod proxy;
 mod sync;

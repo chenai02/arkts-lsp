@@ -6,7 +6,7 @@
 
 **支持的产品/编辑器**：OpenIDEA（已内置 `languages/arkts.toml`），以及任何支持 stdio LSP 的编辑器（VS Code、Neovim 等）。运行需安装 DevEco Studio 或 HarmonyOS Command Line Tools。
 
-> **开源范围**：ArkTS 语义引擎是 DevEco Studio 自带的闭源 `ace-server`，本仓库不包含它，用户需自行安装 DevEco Studio 或 HarmonyOS Command Line Tools。`@deveco/deveco-cli-common`（Apache-2.0）在**构建时**从 npm 拉取、裁剪并嵌入二进制，运行时不再下载。
+> **开源范围**：ArkTS 语义引擎是 DevEco Studio 自带的闭源 `ace-server`，本仓库不包含它，用户需自行安装 DevEco Studio 或 HarmonyOS Command Line Tools。`@deveco/deveco-cli-common`（Apache-2.0）在**构建时**从 npm 拉取、裁剪并嵌入二进制，运行时不再下载。语法高亮使用的 `tree-sitter-arkts`（MIT）及高亮查询来源（nvim-treesitter Apache-2.0、harmony-contrib MIT）的许可与修改声明见 [NOTICE](NOTICE)。
 
 ## 特性
 
@@ -14,7 +14,8 @@
 - 按需同步工程：`ohpm install --all` + `hvigor --sync`，工程配置未变化时自动跳过。
 - 内嵌 devecocli：构建时拉取最新 `@deveco/deveco-cli-common`，裁掉 `serve lsp` 不需要的 knowledgebase 与 skills（约省 107 MB），运行时用 DevEco 自带 Node 执行。
 - hover 规范化：把 ace-server 的 DevEco 私有 JSON 转成标准 Markdown，普通 LSP 客户端也能正常显示。
-- 发布产物约 17 MB 单文件二进制；首次启动解压内嵌载荷（约 69 MB）到用户缓存目录。
+- 语法高亮：即使 ace-server 不支持 semantic tokens，也会在 `initialize` 中声明 `semanticTokensProvider`，并用内嵌的 `tree-sitter-arkts` 本地响应 `textDocument/semanticTokens/{full,range}`。
+- 发布产物约 21 MB 单文件二进制；首次启动解压内嵌载荷（约 69 MB）到用户缓存目录。
 
 ## 安装
 

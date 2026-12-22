@@ -12,3 +12,37 @@ It embeds, at build time, the following third-party package without modifying it
 The embedded package's LICENSE and NOTICE files are retained inside the payload and
 are extracted alongside it at runtime. The package itself is not committed to this
 repository; it is fetched from npm during the build (see README.md and build.rs).
+
+The ArkTS highlight query in queries/arkts/highlights.scm is adapted from:
+
+  nvim-treesitter (https://github.com/nvim-treesitter/nvim-treesitter)
+  Apache License 2.0; Copyright the nvim-treesitter contributors
+  Modifications: flattened ecma/typescript rules, ArkTS/ArkUI additions and
+  OpenIDEA/arkts-lsp compatibility rules; see the file header.
+
+  harmony-contrib/tree-sitter-arkts
+  (https://github.com/harmony-contrib/tree-sitter-arkts)
+  MIT License; Copyright (c) 2026-present richerfu
+  Copyright (c) 2017 Max Brunsfeld
+
+The nvim-treesitter-derived portions of the query are licensed under the Apache
+License, Version 2.0 (see LICENSE). The harmony-contrib query rules and the
+`tree-sitter-arkts` Cargo dependency are licensed under the MIT License:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.

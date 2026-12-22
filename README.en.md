@@ -6,7 +6,7 @@ An **LSP bridge for ArkTS** (`.ets`): discovers the DevEco toolchain, syncs proj
 
 **Supported products / editors**: OpenIDEA (ships `languages/arkts.toml` out of the box), and any editor that supports stdio LSP (VS Code, Neovim, etc.). Runtime requires DevEco Studio or HarmonyOS Command Line Tools.
 
-> **What is open source here.** The ArkTS semantic engine is Huawei's closed-source `ace-server` shipped with DevEco Studio; it is not part of this repo. Users install DevEco Studio or HarmonyOS Command Line Tools themselves. `@deveco/deveco-cli-common` (Apache-2.0) is fetched from npm **at build time**, pruned, and embedded into the binary — nothing is downloaded at runtime.
+> **What is open source here.** The ArkTS semantic engine is Huawei's closed-source `ace-server` shipped with DevEco Studio; it is not part of this repo. Users install DevEco Studio or HarmonyOS Command Line Tools themselves. `@deveco/deveco-cli-common` (Apache-2.0) is fetched from npm **at build time**, pruned, and embedded into the binary — nothing is downloaded at runtime. Licences and modification notices for the `tree-sitter-arkts` grammar (MIT) and the highlight query sources (nvim-treesitter Apache-2.0, harmony-contrib MIT) are in [NOTICE](NOTICE).
 
 ## Features
 
@@ -14,7 +14,8 @@ An **LSP bridge for ArkTS** (`.ets`): discovers the DevEco toolchain, syncs proj
 - Syncs only when needed: `ohpm install --all` + `hvigor --sync`, skipped when the project configuration is unchanged.
 - Embedded devecocli: fetches the latest `@deveco/deveco-cli-common` at build time, prunes knowledgebase and skills not needed by `serve lsp` (~107 MB saved), and runs it with DevEco's bundled Node.
 - Hover normalization: rewrites ace-server's DevEco-proprietary JSON hover payload into standard Markdown for any LSP client.
-- ~17 MB single-file binary; on first launch extracts the embedded payload (~69 MB) to the user cache directory.
+- Syntax highlighting: answers `textDocument/semanticTokens/{full,range}` locally from `tree-sitter-arkts`, advertising `semanticTokensProvider` in `initialize` even though ace-server does not.
+- ~21 MB single-file binary; on first launch extracts the embedded payload (~69 MB) to the user cache directory.
 
 ## Install
 

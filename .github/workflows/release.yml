@@ -35,7 +35,7 @@ jobs:
           $tag = "${{ github.ref_name }}"
           New-Item -ItemType Directory -Force pkg | Out-Null
           Copy-Item target\release\arkts-lsp.exe pkg\
-          Copy-Item README.md,README.en.md,LICENSE,NOTICE pkg\
+          Copy-Item README.md,README.en.md,CHANGELOG.md,LICENSE,NOTICE pkg\
           Compress-Archive -Path pkg\* -DestinationPath "arkts-lsp-$tag-windows-x64.zip"
 
       - name: Package (Unix)
@@ -49,7 +49,7 @@ jobs:
           name="arkts-lsp-${tag}-${platform}-${arch}"
           mkdir -p "pkg/${name}"
           cp target/release/arkts-lsp "pkg/${name}/"
-          cp README.md README.en.md LICENSE NOTICE "pkg/${name}/"
+          cp README.md README.en.md CHANGELOG.md LICENSE NOTICE "pkg/${name}/"
           tar -C pkg -czf "${name}.tar.gz" "${name}"
 
       - name: Upload artifact

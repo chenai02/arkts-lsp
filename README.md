@@ -1,218 +1,68 @@
 # arkts-lsp
 
-A **Language Server Protocol (LSP) bridge for ArkTS** (`.ets`), open-sourced as a thin Rust
-orchestrator around the ArkTS language server bundled with DevEco Studio.
+[English](README.en.md)
 
-> **What is and isn't open source here.** The ArkTS semantic engine — completion, hover,
-> go-to-definition, diagnostics, etc. — is Huawei's **ace-server**, distributed (closed
-> source) with DevEco Studio / HarmonyOS Command Line Tools. This project is the
-> **host/bridge layer**: it discovers the DevEco toolchain, syncs the project
-> (`ohpm install` + `hvigor --sync`), and then runs
-> [`devecocli`](https://www.npmjs.com/package/@deveco/deveco-cli)'s `serve lsp --arkts`
-> (which spawns ace-server) through a small JSON-RPC proxy. Users must install DevEco
-> Studio or the HarmonyOS Command Line Tools themselves.
->
-> **devecocli is bundled at build time** into the binary — there is no runtime download
-> and users do not need Node.js/npm installed.
+为 ArkTS（`.ets`）提供的 **LSP 桥**：发现 DevEco 工具链、按需同步工程，并通过 JSON-RPC 代理运行内嵌的 devecocli 与 DevEco 自带的 ace-server。
 
-## How it works
+> **开源范围**：ArkTS 语义引擎是 DevEco Studio 自带的闭源 `ace-server`，本仓库不包含它，用户需自行安装 DevEco Studio 或 HarmonyOS Command Line Tools。`@deveco/deveco-cli-common`（Apache-2.0）在**构建时**从 npm 拉取、裁剪并嵌入二进制，运行时不再下载。
 
-```
-Editor (OpenIDEA, VS Code, …)
-   │  LSP over stdio
-   ▼
-arkts-lsp (this binary, Rust)
-   │  1. discover DevEco Studio / CLT + derive node/sdk/ohpm/hvigor
-   │  2. locate the HarmonyOS project root (oh-package.json5 / build-profile.json5)
-   │  3. sync (only if needed):  node ohpm/pm-cli.js install --all
-   │                            node hvigor/bin/hvigorw.js --sync -p product=default
-   │  4. extract the embedded devecocli runtime (first use) and run
-   │     `node <cache>/…/deveco-cli-common/dist/cli.js serve lsp --arkts`
-   │     through the JSON-RPC proxy (hover normalization)
-   ▼
-devecocli  ──transparent byte bridge──▶  ace-server (DevEco bundled, closed source)
-```
+## 特性
 
-- `stdout` is reserved exclusively for LSP framing; bridge logs and sync output go to `stderr`.
-- **Sync is skipped when the project is already up to date**: the baseline is
-  `.hvigor/outputs/sync/output.json`, compared against the mtimes of the project/module
-  `oh-package.json5`, `build-profile.json5` and `hvigor/hvigor-config.json5`; an
-  installed `oh_modules/.ohpm/lock.json5` lets ohpm install be skipped too
-  (same rule devecocli's MCP path uses). Sync is best-effort: on failure the LSP
-  still starts. `--no-sync` skips it entirely.
-- **Hover is normalized**: ace-server returns ArkTS hover as a proprietary
-  plaintext JSON blob (`{"info":[{"code":…,"data":[{"document":…}]}]}`) that
-  only DevEco Studio understands. The bridge's JSON-RPC proxy rewrites it into
-  standard Markdown (`code` fence + documentation) so any editor displays it.
+- 自动发现 DevEco Studio / Command Line Tools（`DEVECO_CLI_STUDIO_PATH` > `DEVECO_CLI_CLT_PATH` > `DEVECO_HOME` > `DEVECO_PATH` > 平台默认路径）。
+- 按需同步工程：`ohpm install --all` + `hvigor --sync`，工程配置未变化时自动跳过。
+- 内嵌 devecocli：构建时拉取最新 `@deveco/deveco-cli-common`，裁掉 `serve lsp` 不需要的 knowledgebase 与 skills（约省 107 MB），运行时用 DevEco 自带 Node 执行。
+- hover 规范化：把 ace-server 的 DevEco 私有 JSON 转成标准 Markdown，普通 LSP 客户端也能正常显示。
+- 发布产物约 17 MB 单文件二进制；首次启动解压内嵌载荷（约 69 MB）到用户缓存目录。
 
-## Install
+## 安装
 
-### One-command install (recommended)
+**下载预编译二进制**：从 [Releases](https://github.com/chenai02/arkts-lsp/releases) 下载对应平台压缩包，解压后把 `arkts-lsp` 放入 `PATH`。
 
-**Windows**
+**一键源码构建安装**（需 Rust；构建期需 Node.js >= 22 / npm）：
 
+Windows：
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
-
-**macOS / Linux**
-
+macOS / Linux：
 ```sh
 sh scripts/install.sh
 ```
+脚本会完成：检查环境 → 构建（`build.rs` 拉取/裁剪/嵌入 devecocli）→ 编译 → 安装到 cargo bin → 校验版本。可选参数：`-Refresh`/`--refresh`、`-DevecoVersion`/`--deveco-version`、`-Test`/`--test`。
 
-Both scripts are identical in behavior and accept these options:
+也可手动构建：`cargo install --path . --force`。
 
-| PowerShell | sh | Effect |
-| --- | --- | --- |
-| `-Refresh` | `--refresh` | re-fetch the latest devecocli payload (ignore build cache) |
-| `-DevecoVersion <v>` | `--deveco-version <v>` | pin `@deveco/deveco-cli-common` version instead of `latest` |
-| `-Test` | `--test` | also run `cargo test` |
+**运行要求**：已安装 DevEco Studio 或 HarmonyOS Command Line Tools。首次启动会把内嵌载荷解压到 `%LOCALAPPDATA%\arkts-lsp\devecocli\<version>`（Windows）或 `~/.cache/arkts-lsp/devecocli/<version>`（macOS/Linux）。
 
-What the single command does, step by step (all automated):
-
-1. **Check prerequisites** — `cargo`; `node`/`npm` are needed only at build time
-   (skip them by setting `ARKTS_LSP_DEVECOCOLI_DIR` to a prepared payload).
-2. **`cargo build --release`**, during which `build.rs`:
-   1. runs `npm install @deveco/deveco-cli-common@latest` (or pinned version)
-      into `target/<profile>/build/…/out/devecocli-stage`;
-   2. **prunes** the paths in `build.rs`'s `PRUNED` list — currently
-      `node_modules/@deveco/deveco-cli-knowledgebase` (~68 MB, docs command) and
-      `node_modules/@deveco/deveco-cli-common/skills` (~39 MB, AI-agent skills) —
-      both verified unnecessary for `serve lsp`; each step is printed in the
-      build log;
-   3. archives the remaining `node_modules` to `devecocli.tar.gz` (~16 MB) and
-      embeds it into the binary via `include_bytes!`, exporting
-      `ARKTS_LSP_DEVECOCOLI_VERSION`;
-   4. compiles the release binary (~17 MB).
-3. Optionally runs the unit/integration tests (`payload` extraction, hover
-   normalization, sync planning, discovery).
-4. Copies the binary into cargo's bin directory (on `PATH`) and runs
-   `arkts-lsp --version` to verify it and its embedded devecocli version. On
-   Windows, if an older running `arkts-lsp.exe` locks the destination, it is
-   renamed aside (`*.old-<timestamp>`) before the copy.
-
-Afterwards: restart your editor's ArkTS language server (or the editor). The
-first launch extracts the embedded payload (~69 MB) to
-`%LOCALAPPDATA%\arkts-lsp\devecocli\<version>` (Windows) or
-`~/.cache/arkts-lsp/devecocli/<version>` (macOS/Linux); later launches reuse it.
-
-### Build from source manually
-
-If you prefer raw cargo (equivalent to step 2 above):
-
-```sh
-cargo install --path . --force
-```
-
-Environment overrides understood by `build.rs`:
-
-- `ARKTS_LSP_DEVECOCOLI_VERSION=<version>` — pin instead of `latest`;
-- `ARKTS_LSP_REFRESH_DEVECOCOLI=1` — re-fetch even if the build cache exists;
-- `ARKTS_LSP_DEVECOCOLI_DIR=<dir>` — use a prepared directory containing
-  `node_modules/@deveco/deveco-cli-common` (no npm/network, no pruning).
-
-Build requirements: Rust toolchain, Node.js / npm and network access (build time
-only). Build-time log lines show each step: fetched version, pruned paths and
-their sizes, archive size, and embedded version.
-
-### Runtime requirements
-
-Only **DevEco Studio** or **HarmonyOS Command Line Tools** (installed normally or
-pointed at via `DEVECO_CLI_STUDIO_PATH` / `DEVECO_CLI_CLT_PATH`). The embedded
-runtime is run with DevEco's bundled Node (v22+); a `node` on `PATH` is only a
-fallback. On first use the payload is extracted to
-`%LOCALAPPDATA%\arkts-lsp\devecocli\<version>` (Windows) or
-`~/.cache/arkts-lsp/devecocli/<version>` (macOS/Linux).
-
-## Usage
+## 使用
 
 ```sh
 arkts-lsp [--project-path <path>] [--no-sync]
 ```
 
-- `--project-path <path>` — HarmonyOS project root. Default: the current directory
-  if it holds `oh-package.json5` / `build-profile.json5`, otherwise a bounded
-  downward search.
-- `--no-sync` — skip `ohpm install --all` + `hvigor --sync`.
-- `-h, --help`, `-V`, `--version` (prints the embedded devecocli version too).
+- `--project-path <path>`：HarmonyOS 工程根目录；默认从当前目录向下查找 `oh-package.json5` / `build-profile.json5`。
+- `--no-sync`：跳过 ohpm/hvigor 同步。
+- `-h, --help`、`-V, --version`（同时显示内嵌 devecocli 版本）。
 
-Point your editor's ArkTS language server at `arkts-lsp` over stdio.
+在编辑器里把 ArkTS 语言服务器命令设为 `arkts-lsp`（stdio）。OpenIDEA 的 `languages/arkts.toml` 已内置该配置。
 
-### OpenIDEA
+## 环境变量
 
-`languages/arkts.toml` declares the server with `command = "arkts-lsp"` and no
-arguments; the editor sets the working directory to the workspace.
+- 工具链：`DEVECO_CLI_STUDIO_PATH`、`DEVECO_CLI_CLT_PATH`、`DEVECO_HOME`、`DEVECO_PATH`
+- 构建期载荷：`ARKTS_LSP_DEVECOCOLI_VERSION`（固定版本，默认 `latest`）、`ARKTS_LSP_REFRESH_DEVECOCOLI=1`（忽略缓存重新拉取）、`ARKTS_LSP_DEVECOCOLI_DIR`（离线复用已有目录）
 
-## Toolchain discovery order
+## 已知限制
 
-Matches `devecocli`:
+- 未移植 Windows 注册表探测：非默认路径安装 DevEco Studio 时需设置 `DEVECO_CLI_STUDIO_PATH`。
+- 首次 `initialize` 需数秒（devecocli/Node 启动 + ace-server 索引）；已同步工程会跳过 sync。
+- 仅接入 ArkTS `serve lsp`；不包含 C/C++ LSP 与 MCP。
+- 上游 hover 私有格式问题：[deveco-cli#884](https://gitcode.com/openharmony-sig/deveco-cli/issues/884)。
 
-1. `DEVECO_CLI_STUDIO_PATH`
-2. `DEVECO_CLI_CLT_PATH`
-3. `DEVECO_HOME`
-4. `DEVECO_PATH`
-5. platform auto-discovery:
-   - **Windows** — `C:\Program Files\Huawei\DevEco Studio` and
-     `C:\Program Files (x86)\Huawei\DevEco Studio`.
-   - **macOS** — `/Applications` and `~/Applications`, matched by
-     `Contents/Resources/product-info.json` `"name": "DevEco Studio"`.
-   - **Linux** — none; install Command Line Tools and set `DEVECO_CLI_CLT_PATH`.
+## 隐私与声明
 
-### Known limitations
+- `arkts-lsp` 自身不收集数据、运行时不联网；内嵌的华为 devecocli 可能按其 `PRIVACY.md` 做版本检查或遥测。
+- 本项目与华为无关；DevEco Studio、HarmonyOS、devecocli、ace-server 为华为设备有限公司的产品。
 
-- The Windows registry probe that `devecocli` uses to find non-default DevEco Studio
-  installs is not ported yet. If DevEco Studio is installed somewhere other than the
-  default `Program Files` path, set `DEVECO_CLI_STUDIO_PATH`.
-- The first `initialize` takes several seconds: devecocli/Node startup plus ace-server
-  indexing (about 8 s on a mid-size project, measured on Windows). Once the project
-  is synced, `arkts-lsp` skips `ohpm`/`hvigor` so it does not add to that.
-- Only `serve lsp` is wired up. C/C++ LSP (`devecocli serve lsp --cpp`) and the MCP
-  server are not part of this bridge.
-- DevEco's ace-server is closed source and not redistributed here. You must install
-  DevEco Studio or the HarmonyOS Command Line Tools yourself.
+## 贡献与许可
 
-## Troubleshooting
-
-- **Hover prints raw JSON** — you are running an older build or talking to ace-server
-  directly. This bridge's proxy normalizes the DevEco hover payload; see
-  [How it works](#how-it-works) and upstream issue
-  [deveco-cli#884](https://gitcode.com/openharmony-sig/deveco-cli/issues/884).
-- **`sync skipped: DEVECO_CLI_STUDIO_PATH is set but does not point to a valid ...`** —
-  the env var or `DEVECO_HOME` is stale. Point it at the real DevEco Studio directory
-  (contains `product-info.json`, `tools/node`, `tools/ohpm`, `tools/hvigor`) or unset
-  it and rely on auto-discovery.
-- **`node` not found** — install DevEco Studio / CLT (its bundled Node is used), or
-  put Node.js >= 22 on `PATH`.
-- **Old devecocli on PATH has no `serve lsp`** — irrelevant: the bridge does not use
-  the one on `PATH`; it runs the embedded runtime (`arkts-lsp --version` prints it).
-- Logs go to `stderr`; `stdout` carries LSP frames only.
-
-## Privacy and telemetry
-
-`arkts-lsp` itself collects nothing and sends no network requests at runtime. It
-writes sync/server logs to `stderr` and extracts the embedded payload to the per-user
-cache directory listed above. The embedded `@deveco/deveco-cli-common` is upstream
-Huawei code and may run its own version check or telemetry according to its
-`PRIVACY.md`; that behavior is unchanged by this project.
-
-## Not affiliated with Huawei
-
-This is an independent, community project. DevEco Studio, HarmonyOS, devecocli and
-ace-server are products of Huawei Device Co., Ltd. This repository contains only the
-bridge layer and does not redistribute ace-server.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Issues and pull requests are welcome at
-<https://github.com/chenai02/arkts-lsp>.
-
-## Third-party notices
-
-`@deveco/deveco-cli-common` (Apache-2.0, Huawei Device Co., Ltd.) is downloaded at
-build time and embedded in the binary with its `LICENSE` and `NOTICE` files intact.
-See [NOTICE](NOTICE).
-
-## License
-
-Apache-2.0. See [LICENSE](LICENSE).
+见 [CONTRIBUTING.md](CONTRIBUTING.md)、[SECURITY.md](SECURITY.md)。Apache-2.0，见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。

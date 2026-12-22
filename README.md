@@ -4,6 +4,8 @@
 
 为 ArkTS（`.ets`）提供的 **LSP 桥**：发现 DevEco 工具链、按需同步工程，并通过 JSON-RPC 代理运行内嵌的 devecocli 与 DevEco 自带的 ace-server。
 
+**支持的产品/编辑器**：OpenIDEA（已内置 `languages/arkts.toml`），以及任何支持 stdio LSP 的编辑器（VS Code、Neovim 等）。运行需安装 DevEco Studio 或 HarmonyOS Command Line Tools。
+
 > **开源范围**：ArkTS 语义引擎是 DevEco Studio 自带的闭源 `ace-server`，本仓库不包含它，用户需自行安装 DevEco Studio 或 HarmonyOS Command Line Tools。`@deveco/deveco-cli-common`（Apache-2.0）在**构建时**从 npm 拉取、裁剪并嵌入二进制，运行时不再下载。
 
 ## 特性

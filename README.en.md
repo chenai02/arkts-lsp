@@ -4,6 +4,8 @@
 
 An **LSP bridge for ArkTS** (`.ets`): discovers the DevEco toolchain, syncs projects only when needed, and runs an embedded devecocli through a JSON-RPC proxy that fronts DevEco's bundled ace-server.
 
+**Supported products / editors**: OpenIDEA (ships `languages/arkts.toml` out of the box), and any editor that supports stdio LSP (VS Code, Neovim, etc.). Runtime requires DevEco Studio or HarmonyOS Command Line Tools.
+
 > **What is open source here.** The ArkTS semantic engine is Huawei's closed-source `ace-server` shipped with DevEco Studio; it is not part of this repo. Users install DevEco Studio or HarmonyOS Command Line Tools themselves. `@deveco/deveco-cli-common` (Apache-2.0) is fetched from npm **at build time**, pruned, and embedded into the binary — nothing is downloaded at runtime.
 
 ## Features

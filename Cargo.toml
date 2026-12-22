@@ -1,0 +1,28 @@
+[package]
+name = "arkts-lsp"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "A stdio LSP bridge for ArkTS: discovers the DevEco toolchain, syncs ohpm/hvigor, then hosts devecocli's bundled ace-server bridge."
+repository = "https://github.com/chenai02/arkts-lsp"
+homepage = "https://github.com/chenai02/arkts-lsp"
+readme = "README.md"
+rust-version = "1.80"
+keywords = ["lsp", "arkts", "harmonyos", "deveco", "language-server"]
+categories = ["development-tools"]
+exclude = ["/.github", "/scripts"]
+
+[dependencies]
+serde_json = "1"
+json5 = "0.4"
+flate2 = "1"
+tar = "0.4"
+
+[build-dependencies]
+serde_json = "1"
+flate2 = "1"
+tar = "0.4"
+
+[profile.release]
+lto = true
+codegen-units = 1

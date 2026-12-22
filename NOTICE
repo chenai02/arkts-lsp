@@ -1,0 +1,14 @@
+arkts-lsp
+Copyright 2026 chenai02
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It embeds, at build time, the following third-party package without modifying it:
+
+  @deveco/deveco-cli-common
+  Copyright (c) 2026 Huawei Device Co., Ltd.
+  Licensed under the Apache License, Version 2.0.
+
+The embedded package's LICENSE and NOTICE files are retained inside the payload and
+are extracted alongside it at runtime. The package itself is not committed to this
+repository; it is fetched from npm during the build (see README.md and build.rs).

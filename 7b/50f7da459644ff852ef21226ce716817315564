@@ -1,0 +1,33 @@
+.gitignore
+  s_d36aeae4ce9953::t_36f288a3108093 1-2
+Cargo.lock
+  s_d36aeae4ce9953::t_769bdc03aeeb1a 1-382
+LICENSE
+  s_d36aeae4ce9953::t_df73bdb0e8fa81 1-201
+build.rs
+  s_d36aeae4ce9953::t_201beec6b2c063 1-201
+scripts/install.ps1
+  s_d36aeae4ce9953::t_fd9c8727b11aac 1-90
+src/main.rs
+  s_d36aeae4ce9953::t_f0bca3660ea704 1-347
+src/payload.rs
+  s_d36aeae4ce9953::t_fa3e84094fe7ba 1-116
+src/translate.rs
+  s_d36aeae4ce9953::t_eb7b07634bb6c6 1-164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "7b50f7da459644ff852ef21226ce716817315564",
+  "prompts": {},
+  "sessions": {
+    "s_d36aeae4ce9953": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d645fb40dffeIiIMswfoI9ffDV",
+        "model": "deepseek-v4.1-flash-1214"
+      },
+      "human_author": "chenai02 <chenai02@users.noreply.github.com>"
+    }
+  }
+}

@@ -51,8 +51,102 @@ Set your editor's ArkTS language server command to `arkts-lsp` (stdio). OpenIDEA
 
 ## Environment variables
 
-- Toolchain: `DEVECO_CLI_STUDIO_PATH`, `DEVECO_CLI_CLT_PATH`, `DEVECO_HOME`, `DEVECO_PATH`
-- Build-time payload: `ARKTS_LSP_DEVECOCOLI_VERSION` (pin version, default `latest`), `ARKTS_LSP_REFRESH_DEVECOCOLI=1` (ignore build cache), `ARKTS_LSP_DEVECOCOLI_DIR` (reuse an existing offline payload dir)
+### Toolchain
+
+Set only one installation source. Resolution order:
+
+1. `DEVECO_CLI_STUDIO_PATH` — DevEco Studio installation root
+2. `DEVECO_CLI_CLT_PATH` — HarmonyOS Command Line Tools root
+3. `DEVECO_HOME` — legacy/compat variable, resolved as a DevEco Studio root
+4. `DEVECO_PATH` — legacy/compat variable, resolved as a DevEco Studio root
+5. Auto-discovery when unset: Windows checks the default `C:\Program Files\Huawei\DevEco Studio` (and Program Files (x86)); macOS scans `/Applications` and `~/Applications` for `DevEco Studio.app`; Linux has no auto-discovery
+
+Notes:
+
+- The value must be the **toolchain root**, not a subdirectory such as `tools`, `sdk`, `plugins\openharmony` or `bin`.
+- If only Command Line Tools is installed, use `DEVECO_CLI_CLT_PATH`; `DEVECO_HOME` / `DEVECO_PATH` expect a DevEco Studio root and do not accept CLT.
+- When multiple variables are set, the first one wins; if that value is invalid, startup fails instead of falling through.
+- Restart OpenIDEA / the editor after changing environment variables (on Windows, processes started before `setx` will not see the new value).
+
+#### DevEco Studio
+
+The root must contain:
+
+- Windows: `product-info.json`, `tools\node\node.exe`, `tools\ohpm\bin\pm-cli.js`, `tools\hvigor\bin\hvigorw.js`, `sdk\default\sdk-pkg.json`, `plugins\openharmony\ace-server\out\...`
+- macOS: `Contents/Info.plist`, `Contents/tools/node/bin/node`, `Contents/sdk/...`, `Contents/plugins/openharmony/ace-server/...`
+
+Windows PowerShell:
+
+```powershell
+# Adjust to your actual installation path
+$env:DEVECO_CLI_STUDIO_PATH = "D:\Huawei\DevEcoStudio\devecostudio-windows-26.0.0.851"
+
+# Persist for new terminals / editors
+setx DEVECO_CLI_STUDIO_PATH "D:\Huawei\DevEcoStudio\devecostudio-windows-26.0.0.851"
+```
+
+macOS (the `.app` root works; a trailing `/Contents` is also accepted):
+
+```sh
+export DEVECO_CLI_STUDIO_PATH="/Applications/DevEco Studio.app"
+```
+
+#### HarmonyOS Command Line Tools
+
+The root must contain `version.txt`, `tool/node/node[.exe]`, `sdk/default/sdk-pkg.json`, `ohpm/bin/pm-cli.js`, `hvigor/bin/hvigorw.js`.
+
+Windows PowerShell:
+
+```powershell
+$env:DEVECO_CLI_CLT_PATH = "D:\Huawei\command-line-tools"
+setx DEVECO_CLI_CLT_PATH "D:\Huawei\command-line-tools"
+```
+
+macOS / Linux:
+
+```sh
+export DEVECO_CLI_CLT_PATH="$HOME/command-line-tools"
+# Persist in ~/.zshrc or ~/.bashrc
+```
+
+#### Verify the paths
+
+Windows PowerShell:
+
+```powershell
+# DevEco Studio
+Test-Path "$env:DEVECO_CLI_STUDIO_PATH\product-info.json"
+Test-Path "$env:DEVECO_CLI_STUDIO_PATH\tools\node\node.exe"
+
+# Command Line Tools
+Test-Path "$env:DEVECO_CLI_CLT_PATH\version.txt"
+Test-Path "$env:DEVECO_CLI_CLT_PATH\tool\node\node.exe"
+```
+
+macOS / Linux:
+
+```sh
+# DevEco Studio
+test -f "$DEVECO_CLI_STUDIO_PATH/Contents/Info.plist" && echo OK
+
+# Command Line Tools
+test -f "$DEVECO_CLI_CLT_PATH/version.txt" && echo OK
+```
+
+During `ohpm` / `hvigor` sync, `arkts-lsp` passes the derived SDK path to child processes via `DEVECO_SDK_HOME`; you do not need to set `DEVECO_SDK_HOME` yourself (only standalone `hvigorw` / `ohpm` runs do).
+
+OpenIDEA can also override the environment per language server instead of changing system variables (`%APPDATA%\ai.l0ng.openidea\settings.toml` or `<project>\.openidea\settings.toml`):
+
+```toml
+[languageServers.arkts.env]
+DEVECO_CLI_STUDIO_PATH = "D:/Huawei/DevEcoStudio/devecostudio-windows-26.0.0.851"
+```
+
+### Build-time payload
+
+- `ARKTS_LSP_DEVECOCOLI_VERSION`: pin the `@deveco/deveco-cli-common` version (default `latest`), e.g. `1.3.14-alpha`
+- `ARKTS_LSP_REFRESH_DEVECOCOLI=1`: ignore the cached archive and re-fetch/re-archive
+- `ARKTS_LSP_DEVECOCOLI_DIR`: reuse an offline payload directory containing `node_modules\@deveco\deveco-cli-common\package.json`
 
 ## Known limitations
 

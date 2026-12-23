@@ -51,8 +51,102 @@ arkts-lsp [--project-path <path>] [--no-sync]
 
 ## 环境变量
 
-- 工具链：`DEVECO_CLI_STUDIO_PATH`、`DEVECO_CLI_CLT_PATH`、`DEVECO_HOME`、`DEVECO_PATH`
-- 构建期载荷：`ARKTS_LSP_DEVECOCOLI_VERSION`（固定版本，默认 `latest`）、`ARKTS_LSP_REFRESH_DEVECOCOLI=1`（忽略缓存重新拉取）、`ARKTS_LSP_DEVECOCOLI_DIR`（离线复用已有目录）
+### 工具链
+
+只需要配置一个实际安装来源。解析优先级从高到低：
+
+1. `DEVECO_CLI_STUDIO_PATH` — DevEco Studio 安装根目录
+2. `DEVECO_CLI_CLT_PATH` — HarmonyOS Command Line Tools 解压根目录
+3. `DEVECO_HOME` — 兼容变量，按 DevEco Studio 根目录解析
+4. `DEVECO_PATH` — 兼容变量，按 DevEco Studio 根目录解析
+5. 未配置时自动探测：Windows 只看默认的 `C:\Program Files\Huawei\DevEco Studio`（及 Program Files (x86)），macOS 扫描 `/Applications` 和 `~/Applications` 下的 `DevEco Studio.app`，Linux 无自动探测
+
+注意事项：
+
+- **变量值必须是工具链根目录**，不要指向 `tools`、`sdk`、`plugins\openharmony`、`bin` 等子目录。
+- 只装 Command Line Tools 时必须使用 `DEVECO_CLI_CLT_PATH`；`DEVECO_HOME` / `DEVECO_PATH` 只接受 DevEco Studio 根目录，不能指向 CLT。
+- 多个变量同时存在时按上面的优先级取第一个；如果第一个变量值无效，会直接报错，不会继续回退。
+- 修改环境变量后需要重启 OpenIDEA / 编辑器（Windows `setx` 后新终端和新进程才会读到）。
+
+#### DevEco Studio
+
+根目录下应存在：
+
+- Windows：`product-info.json`、`tools\node\node.exe`、`tools\ohpm\bin\pm-cli.js`、`tools\hvigor\bin\hvigorw.js`、`sdk\default\sdk-pkg.json`、`plugins\openharmony\ace-server\out\index.js`（老版本为 `out\standardIndex\index.js` 等）
+- macOS：`Contents/Info.plist`、`Contents/tools/node/bin/node`、`Contents/sdk/...`、`Contents/plugins/openharmony/ace-server/...`
+
+Windows PowerShell：
+
+```powershell
+# 示例路径请按实际安装位置修改
+$env:DEVECO_CLI_STUDIO_PATH = "D:\Huawei\DevEcoStudio\devecostudio-windows-26.0.0.851"
+
+# 永久写入用户环境变量（之后新开终端 / 重启 OpenIDEA）
+setx DEVECO_CLI_STUDIO_PATH "D:\Huawei\DevEcoStudio\devecostudio-windows-26.0.0.851"
+```
+
+macOS（`.app` 根目录即可，也兼容 `.../Contents` 路径）：
+
+```sh
+export DEVECO_CLI_STUDIO_PATH="/Applications/DevEco Studio.app"
+```
+
+#### HarmonyOS Command Line Tools
+
+根目录下应存在 `version.txt`、`tool/node/node[.exe]`、`sdk/default/sdk-pkg.json`、`ohpm/bin/pm-cli.js`、`hvigor/bin/hvigorw.js`。
+
+Windows PowerShell：
+
+```powershell
+$env:DEVECO_CLI_CLT_PATH = "D:\Huawei\command-line-tools"
+setx DEVECO_CLI_CLT_PATH "D:\Huawei\command-line-tools"
+```
+
+macOS / Linux：
+
+```sh
+export DEVECO_CLI_CLT_PATH="$HOME/command-line-tools"
+# 持久化可写入 ~/.zshrc 或 ~/.bashrc
+```
+
+#### 检查路径是否有效
+
+Windows PowerShell：
+
+```powershell
+# DevEco Studio
+Test-Path "$env:DEVECO_CLI_STUDIO_PATH\product-info.json"
+Test-Path "$env:DEVECO_CLI_STUDIO_PATH\tools\node\node.exe"
+
+# Command Line Tools
+Test-Path "$env:DEVECO_CLI_CLT_PATH\version.txt"
+Test-Path "$env:DEVECO_CLI_CLT_PATH\tool\node\node.exe"
+```
+
+macOS / Linux：
+
+```sh
+# DevEco Studio
+test -f "$DEVECO_CLI_STUDIO_PATH/Contents/Info.plist" && echo OK
+
+# Command Line Tools
+test -f "$DEVECO_CLI_CLT_PATH/version.txt" && echo OK
+```
+
+`ohpm` / `hvigor` 同步时，`arkts-lsp` 会自动把推导出的 SDK 路径通过 `DEVECO_SDK_HOME` 传给子进程，无需手动设置 `DEVECO_SDK_HOME`（只有单独在终端运行 `hvigorw` / `ohpm` 时才需要）。
+
+OpenIDEA 也可以不改系统环境变量，改为按语言服务器覆盖（`%APPDATA%\ai.l0ng.openidea\settings.toml` 或项目 `.openidea\settings.toml`）：
+
+```toml
+[languageServers.arkts.env]
+DEVECO_CLI_STUDIO_PATH = "D:/Huawei/DevEcoStudio/devecostudio-windows-26.0.0.851"
+```
+
+### 构建期载荷
+
+- `ARKTS_LSP_DEVECOCOLI_VERSION`：固定拉取的 `@deveco/deveco-cli-common` 版本，默认 `latest`，例如 `1.3.14-alpha`
+- `ARKTS_LSP_REFRESH_DEVECOCOLI=1`：忽略构建缓存重新拉取/重新归档
+- `ARKTS_LSP_DEVECOCOLI_DIR`：离线复用已有 payload 目录，要求目录下存在 `node_modules\@deveco\deveco-cli-common\package.json`
 
 ## 已知限制
 

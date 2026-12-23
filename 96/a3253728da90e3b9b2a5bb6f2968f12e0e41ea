@@ -1,0 +1,26 @@
+.github/release-notes/v0.3.0.md
+  s_86979b4a4703fd::t_7a69c76fd5af2f 3,12,19-20
+CHANGELOG.md
+  s_86979b4a4703fd::t_4afd706755f77b 5,13-14,20-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "96a3253728da90e3b9b2a5bb6f2968f12e0e41ea",
+  "prompts": {},
+  "humans": {
+    "h_677957ad5aa2e4": {
+      "author": "chenai02 <chenai02@users.noreply.github.com>"
+    }
+  },
+  "sessions": {
+    "s_86979b4a4703fd": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6300ff5bffesow9eR0KQCo0Km",
+        "model": "deepseek-v4.1-flash-1214"
+      },
+      "human_author": "chenai02 <chenai02@users.noreply.github.com>"
+    }
+  }
+}

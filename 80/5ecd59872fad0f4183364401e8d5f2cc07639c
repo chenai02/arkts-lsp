@@ -1,0 +1,29 @@
+build.rs
+  s_86979b4a4703fd::t_4630e6d38bd96c 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "805ecd59872fad0f4183364401e8d5f2cc07639c",
+  "prompts": {},
+  "humans": {
+    "h_677957ad5aa2e4": {
+      "author": "chenai02 <chenai02@users.noreply.github.com>"
+    }
+  },
+  "sessions": {
+    "s_86979b4a4703fd": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6300ff5bffesow9eR0KQCo0Km",
+        "model": "deepseek-v4.1-flash-1214"
+      },
+      "human_author": "chenai02 <chenai02@users.noreply.github.com>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4.1-flash-1214":{"additions":1,"deletions":1}},
+        "stats_total_additions": 1,
+        "stats_total_deletions": 1
+      }
+    }
+  }
+}

@@ -30,7 +30,7 @@ const VERSION_NAME: &str = "devecocli.version";
 /// Pre-built patched devecocli tarball (used when present, before falling back
 /// to `npm install @deveco/deveco-cli-common@latest`). Keeps CI/offline builds
 /// on the same embedded runtime as the local release.
-const VENDORED_PACKAGE: &str = "vendor/deveco-deveco-cli-common-1.3.15-alpha.tgz";
+const VENDORED_PACKAGE: &str = "vendor/deveco-deveco-cli-common-1.3.16-alpha.tgz";
 
 /// Payload paths (relative to the staged install root) that `serve lsp` does
 /// not use and that would otherwise bloat the binary. Verified that

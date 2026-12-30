@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Diagnostics not refreshing after edits in standard LSP clients** (e.g.
+  OpenIDEA). ace-server's private protocol treats `textDocument.version` as the
+  length of the new text: incremental changes whose version does not match the
+  merged length make the server skip re-validation and ask the client to reopen
+  the file, and full-text syncs were stored with version `1`. The bridge now
+  rewrites every forwarded `didOpen` / `didChange` so `version` is the UTF-16
+  length of the resulting text (the same convention devecocli's own MCP path
+  uses), computed from the document mirror it already keeps. This makes
+  diagnostics refresh on every edit regardless of the DevEco Studio version.
+- `initialize` requests that carry non-empty `initializationOptions` are
+  topped up with `clientType: "intellij"` and, when derivable from the
+  request, `rootUri` / `lspServerWorkspacePath`; ace-server refuses to start
+  when these are missing. Requests without options are left untouched so the
+  server derives them from the project path.
+
 ## 0.3.0 — 2026-12-22
 
 Compatibility and cleanup release.

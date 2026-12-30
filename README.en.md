@@ -14,6 +14,7 @@ An **LSP bridge for ArkTS** (`.ets`): discovers the DevEco toolchain, syncs proj
 - Syncs only when needed: `ohpm install --all` + `hvigor --sync`, skipped when the project configuration is unchanged.
 - Embedded devecocli: fetches the latest `@deveco/deveco-cli-common` at build time, prunes knowledgebase and skills not needed by `serve lsp` (~107 MB saved), and runs it with DevEco's bundled Node.
 - Hover normalization: rewrites ace-server's DevEco-proprietary JSON hover payload into standard Markdown for any LSP client.
+- Protocol translation: editors send standard LSP `didOpen` / `didChange` (with an incrementing `version`); the bridge rewrites them into the shape ace-server's private protocol expects — `version` = length of the new text (the same convention devecocli's own MCP path uses) — and tops up client-provided `initializationOptions` with `clientType: "intellij"` and other required fields. Diagnostics therefore refresh after every edit without relying on a version-specific compatibility switch in DevEco Studio.
 - Syntax highlighting: answers `textDocument/semanticTokens/{full,range}` locally from `tree-sitter-arkts`, advertising `semanticTokensProvider` in `initialize` even though ace-server does not.
 - ~21 MB single-file binary; on first launch extracts the embedded payload (~69 MB) to the user cache directory.
 

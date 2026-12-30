@@ -14,6 +14,7 @@
 - 按需同步工程：`ohpm install --all` + `hvigor --sync`，工程配置未变化时自动跳过。
 - 内嵌 devecocli：构建时拉取最新 `@deveco/deveco-cli-common`，裁掉 `serve lsp` 不需要的 knowledgebase 与 skills（约省 107 MB），运行时用 DevEco 自带 Node 执行。
 - hover 规范化：把 ace-server 的 DevEco 私有 JSON 转成标准 Markdown，普通 LSP 客户端也能正常显示。
+- 协议翻译：编辑器按标准 LSP 发送 `didOpen`/`didChange`（递增 version），桥接层会改写成 ace-server 私有协议期望的形态——`version` = 新文本长度（与 devecocli MCP 路径一致），并在客户端提供 `initializationOptions` 时补齐 `clientType: "intellij"` 等必需字段。这样编辑器修改文件后诊断能及时刷新，且不依赖特定 DevEco 版本的兼容开关。
 - 语法高亮：即使 ace-server 不支持 semantic tokens，也会在 `initialize` 中声明 `semanticTokensProvider`，并用内嵌的 `tree-sitter-arkts` 本地响应 `textDocument/semanticTokens/{full,range}`。
 - 发布产物约 21 MB 单文件二进制；首次启动解压内嵌载荷（约 69 MB）到用户缓存目录。
 

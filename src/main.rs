@@ -17,6 +17,7 @@
 mod discovery;
 mod highlight;
 mod payload;
+mod protocol;
 mod proxy;
 mod sync;
 mod translate;

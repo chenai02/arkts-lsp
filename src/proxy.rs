@@ -2,14 +2,16 @@
 //!
 //! Server→client frames are parsed and normalized (ace-server's hover payload
 //! becomes standard Markdown; the `initialize` response gains a semantic-tokens
-//! capability). Client→server frames are inspected so the bridge can answer
-//! ArkTS `textDocument/semanticTokens/*` requests locally with tree-sitter
-//! tokens; everything else is forwarded verbatim.
+//! capability). Client→server `initialize` / `didOpen` / `didChange` frames
+//! are translated into ace-server's private protocol (see `protocol.rs`);
+//! `textDocument/semanticTokens/*` requests are answered locally with
+//! tree-sitter tokens; everything else is forwarded verbatim.
 //!
 //! `stderr` is inherited so bridge and server logs still reach the editor's log
 //! stream; `stdout` is reserved for LSP frames.
 
 use crate::highlight;
+use crate::protocol;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -30,6 +32,8 @@ type Output = Arc<Mutex<io::Stdout>>;
 
 enum ClientAction {
     Forward,
+    /// Forward the frame with this body instead of the one the client sent.
+    ForwardBody(Vec<u8>),
     Respond(Vec<u8>),
 }
 
@@ -115,6 +119,15 @@ pub fn run(program: &Path, args: &[String], cwd: &Path) -> i32 {
                         }
                         let _ = child_stdin.flush();
                     }
+                    ClientAction::ForwardBody(rewritten) => {
+                        let header = format!("Content-Length: {}\r\n\r\n", rewritten.len());
+                        if child_stdin.write_all(header.as_bytes()).is_err()
+                            || child_stdin.write_all(&rewritten).is_err()
+                        {
+                            break;
+                        }
+                        let _ = child_stdin.flush();
+                    }
                     ClientAction::Respond(response) => {
                         if write_frame(&output, &response).is_err() {
                             break;
@@ -194,13 +207,18 @@ fn process_server_message(
 }
 
 /// Handle one client→server frame. Local semantic-token requests return a
-/// response body instead of being forwarded; every other message is forwarded.
+/// response body instead of being forwarded. `initialize`, `didOpen` and
+/// `didChange` are forwarded with a rewritten body; every other message is
+/// forwarded as received.
 fn handle_client_message(
     body: &[u8],
     docs: &Docs,
     initialize_id: &Mutex<Option<Value>>,
     openidea: &AtomicBool,
 ) -> ClientAction {
+    if let Some(rewritten) = translate_client_body(body, docs) {
+        return ClientAction::ForwardBody(rewritten);
+    }
     let Ok(message) = serde_json::from_slice::<Value>(body) else {
         return ClientAction::Forward;
     };
@@ -217,11 +235,9 @@ fn handle_client_message(
             ClientAction::Forward
         }
         "textDocument/didOpen" => {
-            open_document(docs, params);
             ClientAction::Forward
         }
         "textDocument/didChange" => {
-            change_document(docs, params);
             ClientAction::Forward
         }
         "textDocument/didClose" => {
@@ -260,15 +276,39 @@ fn handle_client_message(
     }
 }
 
-fn open_document(docs: &Docs, params: &Value) {
+/// Translate the client→server frames ace-server needs in its own shape.
+/// Updates the local document mirror as a side effect and returns the body to
+/// forward, or `None` when the frame is forwarded untouched.
+fn translate_client_body(body: &[u8], docs: &Docs) -> Option<Vec<u8>> {
+    let Ok(message) = serde_json::from_slice::<Value>(body) else {
+        return None;
+    };
+    let method = message.get("method")?.as_str()?;
+    let params = message.get("params")?;
+    match method {
+        "initialize" => protocol::initialize_body(body),
+        "textDocument/didOpen" => {
+            let text = open_document(docs, params)?;
+            protocol::did_open_body(body, &text)
+        }
+        "textDocument/didChange" => {
+            let merged = change_document(docs, params)?;
+            protocol::did_change_body(body, &merged)
+        }
+        _ => None,
+    }
+}
+
+/// Record a newly opened document and return its text.
+fn open_document(docs: &Docs, params: &Value) -> Option<String> {
     let Some(text_document) = params.get("textDocument") else {
-        return;
+        return None;
     };
     let (Some(uri), Some(text)) = (
         text_document.get("uri").and_then(Value::as_str),
         text_document.get("text").and_then(Value::as_str),
     ) else {
-        return;
+        return None;
     };
     let language_id = text_document
         .get("languageId")
@@ -283,18 +323,20 @@ fn open_document(docs: &Docs, params: &Value) {
             tokens: None,
         },
     );
+    Some(text.to_string())
 }
 
-fn change_document(docs: &Docs, params: &Value) {
+/// Apply a change list to the document mirror and return the merged text.
+fn change_document(docs: &Docs, params: &Value) -> Option<String> {
     let Some(uri) = params.pointer("/textDocument/uri").and_then(Value::as_str) else {
-        return;
+        return None;
     };
     let Some(changes) = params.get("contentChanges").and_then(Value::as_array) else {
-        return;
+        return None;
     };
     let mut docs = lock(docs);
     let Some(doc) = docs.get_mut(uri) else {
-        return;
+        return None;
     };
     for change in changes {
         let Some(text) = change.get("text").and_then(Value::as_str) else {
@@ -315,6 +357,7 @@ fn change_document(docs: &Docs, params: &Value) {
         }
     }
     doc.tokens = None;
+    Some(doc.text.clone())
 }
 
 fn close_document(docs: &Docs, params: &Value) {
@@ -556,15 +599,22 @@ mod tests {
                 }
             }
         });
-        assert!(matches!(
-            handle_client_message(
-                &serde_json::to_vec(&open).unwrap(),
-                &docs,
-                &initialize_id,
-                &openidea
-            ),
-            ClientAction::Forward
-        ));
+        // didOpen is forwarded with `version` rewritten to the text length.
+        let ClientAction::ForwardBody(forwarded) = handle_client_message(
+            &serde_json::to_vec(&open).unwrap(),
+            &docs,
+            &initialize_id,
+            &openidea,
+        ) else {
+            panic!("didOpen should be forwarded with a rewritten body");
+        };
+        let rewritten: Value = serde_json::from_slice(&forwarded).unwrap();
+        let expected_text = "const s = \"😀\";\nstruct Index { build() {} }\n";
+        assert_eq!(
+            rewritten["params"]["textDocument"]["version"],
+            expected_text.encode_utf16().count()
+        );
+        assert_eq!(rewritten["params"]["textDocument"]["text"], expected_text);
 
         // UTF-16 position 11..13 covers the surrogate pair in line 0.
         let change = json!({
@@ -578,18 +628,26 @@ mod tests {
                 }]
             }
         });
-        assert!(matches!(
-            handle_client_message(
-                &serde_json::to_vec(&change).unwrap(),
-                &docs,
-                &initialize_id,
-                &openidea
-            ),
-            ClientAction::Forward
-        ));
+        // didChange is forwarded with `version` rewritten to the merged text length.
+        let ClientAction::ForwardBody(forwarded) = handle_client_message(
+            &serde_json::to_vec(&change).unwrap(),
+            &docs,
+            &initialize_id,
+            &openidea,
+        ) else {
+            panic!("didChange should be forwarded with a rewritten body");
+        };
+        let rewritten: Value = serde_json::from_slice(&forwarded).unwrap();
+        let merged_text = "const s = \"x\";\nstruct Index { build() {} }\n";
+        assert_eq!(
+            rewritten["params"]["textDocument"]["version"],
+            merged_text.encode_utf16().count()
+        );
+        // The incremental edit itself is forwarded untouched.
+        assert_eq!(rewritten["params"]["contentChanges"][0]["text"], "x");
         assert_eq!(
             lock(&docs).get("file:///app/Index.ets").unwrap().text,
-            "const s = \"x\";\nstruct Index { build() {} }\n"
+            merged_text
         );
 
         let request = json!({

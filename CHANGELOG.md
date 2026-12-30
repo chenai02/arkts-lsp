@@ -1,29 +1,45 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-30
+
+Protocol translation release: the bridge now speaks ace-server's private
+document-sync protocol on the editor's behalf.
 
 ### Fixed
 
 - **Diagnostics not refreshing after edits in standard LSP clients** (e.g.
-  OpenIDEA). ace-server's private protocol treats `textDocument.version` as the
-  length of the new text: incremental changes whose version does not match the
-  merged length make the server skip re-validation and ask the client to reopen
-  the file, and full-text syncs were stored with version `1`. The bridge now
-  rewrites every forwarded `didOpen` / `didChange` so `version` is the UTF-16
-  length of the resulting text (the same convention devecocli's own MCP path
-  uses), computed from the document mirror it already keeps. This makes
-  diagnostics refresh on every edit regardless of the DevEco Studio version.
-  The mirror keeps the same normalised text ace-server stores (CRLF → LF on
-  `didOpen`, full-text changes and after every incremental splice, as its
-  `replaceSoftSpaceCharacter` does), so the two never drift apart and
-  Windows-style files no longer trip the length check by one unit per line.
-  The client's raw text is kept separately so LSP edit ranges and syntax
-  highlighting still address the editor's buffer.
+  OpenIDEA). ace-server's private protocol treats `textDocument.version` as
+  the length of the new text: incremental changes whose version does not
+  match the merged length make the server skip re-validation and ask the
+  client to reopen the file, and full-text syncs were stored with version
+  `1`. The bridge now rewrites every forwarded `didOpen` / `didChange` so
+  `version` is the UTF-16 length of the resulting text (the same convention
+  devecocli's own MCP path uses). Diagnostics therefore refresh on every
+  edit regardless of the DevEco Studio version, instead of depending on the
+  `standardIndex` compatibility switch introduced in 26.0.0.610.
+- **Windows (CRLF) files** no longer trip that length check by one unit per
+  line. The bridge's document mirror keeps the same normalised text
+  ace-server stores (CRLF → LF on `didOpen`, full-text changes and after
+  every incremental splice), so the two never drift apart. The client's raw
+  text is kept separately so LSP edit ranges and syntax highlighting still
+  address the editor's buffer.
 - `initialize` requests that carry non-empty `initializationOptions` are
   topped up with `clientType: "intellij"` and, when derivable from the
   request, `rootUri` / `lspServerWorkspacePath`; ace-server refuses to start
   when these are missing. Requests without options are left untouched so the
   server derives them from the project path.
+
+### Upgrade notes
+
+- Replace the `arkts-lsp` binary and restart the editor. No configuration
+  changes are needed. The embedded devecocli payload is whatever
+  `@deveco/deveco-cli-common` is `latest` on npm at build time; if that
+  differs from the version your current binary embeds, the new payload is
+  extracted to its own cache directory on first launch.
+- A DevEco Studio installation is still required. With DevEco Studio
+  26.0.0.851 the new behaviour was verified end to end (incremental and
+  full-text edits, CRLF files); the translation is applied unconditionally
+  and does not depend on a specific DevEco version.
 
 ## 0.3.0 — 2026-12-22
 

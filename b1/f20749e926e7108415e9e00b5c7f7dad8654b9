@@ -1,0 +1,62 @@
+src/main.rs
+  s_3479d74bbf2a9a::t_63d9e7d756fd8b 20
+src/proxy.rs
+  h_677957ad5aa2e4 602-603,607-617,631-632,636-647,650
+  s_3479d74bbf2a9a::t_eef85336971f14 284,305,311,326,329-330,332,335,339
+  s_3479d74bbf2a9a::t_efcaa786b375e9 360
+  h_677957ad5aa2e4 5-8,14,35-36,122-130,210-212,219-221,279-283,285-303,604-606,633-635
+src/protocol.rs
+  s_3479d74bbf2a9a::t_ff1427e5caefdd 168-170
+  s_3479d74bbf2a9a::t_037361335de528 61-63
+  s_3479d74bbf2a9a::t_b790c9ed18d55d 171
+  s_3479d74bbf2a9a::t_66794925efc871 213,215-220,223
+  s_3479d74bbf2a9a::t_ca4602e04a401c 242
+  h_677957ad5aa2e4 68-69
+  s_3479d74bbf2a9a::t_79143b8c9dc99d 67,70-73
+  s_3479d74bbf2a9a::t_4d96129c1ae46a 109
+  s_3479d74bbf2a9a::t_922f3f5c2a1d65 1-24,26-60,64-66,74-108,110-157,159-167,172-212,214,221-222,224-241,243-246
+  s_3479d74bbf2a9a::t_12cc450ef209f0 25
+  s_3479d74bbf2a9a::t_42029bc13709eb 158
+README.en.md
+  s_c70ed9b4c88489::t_9a5b2a1de07bc3 17
+.gitignore
+  h_677957ad5aa2e4 3
+CHANGELOG.md
+  h_677957ad5aa2e4 3-21
+README.md
+  h_677957ad5aa2e4 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.16",
+  "base_commit_sha": "b1f20749e926e7108415e9e00b5c7f7dad8654b9",
+  "prompts": {},
+  "humans": {
+    "h_677957ad5aa2e4": {
+      "author": "chenai02 <chenai02@users.noreply.github.com>"
+    }
+  },
+  "sessions": {
+    "s_3479d74bbf2a9a": {
+      "agent_id": {
+        "tool": "deepseek-harness",
+        "id": "session-5cb09ebc-a4ab-497e-8289-20e43699a069",
+        "model": "glm-5.3"
+      },
+      "human_author": "chenai02 <chenai02@users.noreply.github.com>",
+      "custom_attributes": {
+        "stats_models": {"glm-5.3":{"additions":421,"deletions":17},"volcengine/glm-5.4":{"additions":451,"deletions":84,"traces":["t_037361335de528","t_12cc450ef209f0","t_1803dcd5f8da10","t_42029bc13709eb","t_4d145cc1b84a3f","t_4d96129c1ae46a","t_63d9e7d756fd8b","t_66794925efc871","t_6b1b3b54ca9a35","t_79143b8c9dc99d","t_7d01ec6ab5078d","t_922f3f5c2a1d65","t_9340eb15742a11","t_a4eb5c1d14af12","t_afe1b1ee702449","t_b082f7fb5f0e54","t_b595f3b14baf39","t_b790c9ed18d55d","t_ca4602e04a401c","t_eaa7f4d8a3d3a4","t_eef85336971f14","t_efcaa786b375e9","t_ff1427e5caefdd"]}},
+        "stats_total_additions": 872,
+        "stats_total_deletions": 101
+      }
+    },
+    "s_c70ed9b4c88489": {
+      "agent_id": {
+        "tool": "deepseek-harness",
+        "id": "session-5cddf469-8eb5-4e52-a895-17aa19b7a631",
+        "model": "volcengine/glm-5.4"
+      },
+      "human_author": "chenai02 <chenai02@users.noreply.github.com>"
+    }
+  }
+}

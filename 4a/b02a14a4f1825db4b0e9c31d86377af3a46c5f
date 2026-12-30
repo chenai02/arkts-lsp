@@ -1,0 +1,30 @@
+ANALYSIS-26.0.0.851.md
+  s_3479d74bbf2a9a::t_957d7f7fc3c9cf 1-322,341-373
+  h_677957ad5aa2e4 323-340
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.16",
+  "base_commit_sha": "4ab02a14a4f1825db4b0e9c31d86377af3a46c5f",
+  "prompts": {},
+  "humans": {
+    "h_677957ad5aa2e4": {
+      "author": "chenai02 <chenai02@users.noreply.github.com>"
+    }
+  },
+  "sessions": {
+    "s_3479d74bbf2a9a": {
+      "agent_id": {
+        "tool": "deepseek-harness",
+        "id": "session-5cb09ebc-a4ab-497e-8289-20e43699a069",
+        "model": "glm-5.3"
+      },
+      "human_author": "chenai02 <chenai02@users.noreply.github.com>",
+      "custom_attributes": {
+        "stats_models": {"volcengine/glm-5.4":{"additions":8,"deletions":16,"traces":["t_037361335de528","t_12cc450ef209f0","t_1803dcd5f8da10","t_42029bc13709eb","t_4d145cc1b84a3f","t_4d96129c1ae46a","t_5c527846558614","t_63d9e7d756fd8b","t_66794925efc871","t_6b1b3b54ca9a35","t_79143b8c9dc99d","t_7d01ec6ab5078d","t_922f3f5c2a1d65","t_9340eb15742a11","t_a4eb5c1d14af12","t_afe1b1ee702449","t_b082f7fb5f0e54","t_b595f3b14baf39","t_b790c9ed18d55d","t_ca4602e04a401c","t_eaa7f4d8a3d3a4","t_eef85336971f14","t_efcaa786b375e9","t_ff1427e5caefdd"]}},
+        "stats_total_additions": 8,
+        "stats_total_deletions": 16
+      }
+    }
+  }
+}

@@ -240,12 +240,8 @@ fn handle_client_message(
             openidea.store(highlight::is_openidea_client(params), Ordering::Relaxed);
             ClientAction::Forward
         }
-        "textDocument/didOpen" => {
-            ClientAction::Forward
-        }
-        "textDocument/didChange" => {
-            ClientAction::Forward
-        }
+        "textDocument/didOpen" => ClientAction::Forward,
+        "textDocument/didChange" => ClientAction::Forward,
         "textDocument/didClose" => {
             close_document(docs, params);
             ClientAction::Forward
@@ -307,9 +303,7 @@ fn translate_client_body(body: &[u8], docs: &Docs) -> Option<Vec<u8>> {
 
 /// Record a newly opened document and return the text ace-server will store.
 fn open_document(docs: &Docs, params: &Value) -> Option<String> {
-    let Some(text_document) = params.get("textDocument") else {
-        return None;
-    };
+    let text_document = params.get("textDocument")?;
     let (Some(uri), Some(text)) = (
         text_document.get("uri").and_then(Value::as_str),
         text_document.get("text").and_then(Value::as_str),
@@ -343,16 +337,12 @@ fn open_document(docs: &Docs, params: &Value) -> Option<String> {
 /// stays byte-identical to the server's copy — including for incremental
 /// edits, which the server also normalises after splicing.
 fn change_document(docs: &Docs, params: &Value) -> Option<String> {
-    let Some(uri) = params.pointer("/textDocument/uri").and_then(Value::as_str) else {
-        return None;
-    };
-    let Some(changes) = params.get("contentChanges").and_then(Value::as_array) else {
-        return None;
-    };
+    let uri = params
+        .pointer("/textDocument/uri")
+        .and_then(Value::as_str)?;
+    let changes = params.get("contentChanges")?.as_array()?;
     let mut docs = lock(docs);
-    let Some(doc) = docs.get_mut(uri) else {
-        return None;
-    };
+    let doc = docs.get_mut(uri)?;
     for change in changes {
         let Some(text) = change.get("text").and_then(Value::as_str) else {
             continue;
@@ -756,7 +746,10 @@ mod tests {
         // ace-server stores via replaceSoftSpaceCharacter; the frame's text
         // itself is forwarded untouched for the server to normalise itself.
         let normalised_len = crlf_text.replace("\r\n", "\n").encode_utf16().count();
-        assert_eq!(rewritten["params"]["textDocument"]["version"], normalised_len);
+        assert_eq!(
+            rewritten["params"]["textDocument"]["version"],
+            normalised_len
+        );
         assert_eq!(rewritten["params"]["textDocument"]["text"], crlf_text);
         // The mirror holds BOTH: the raw text for LSP positions, and the
         // normalised text identical to the server's copy. They differ only
@@ -767,10 +760,13 @@ mod tests {
             let doc = docs_guard.get(uri).unwrap();
             assert_eq!(doc.raw, crlf_text);
             assert_eq!(doc.text, crlf_text.replace("\r\n", "\n"));
-            assert_eq!(doc.text.chars().filter(|c| *c != '\n').count(), doc.raw.chars().filter(|c| *c != '\r' && *c != '\n').count());
+            assert_eq!(
+                doc.text.chars().filter(|c| *c != '\n').count(),
+                doc.raw.chars().filter(|c| *c != '\r' && *c != '\n').count()
+            );
         }
- 
-         // An incremental edit on line 2 is resolved against the raw text...
+
+        // An incremental edit on line 2 is resolved against the raw text...
         let change = json!({
             "jsonrpc": "2.0",
             "method": "textDocument/didChange",
@@ -794,7 +790,10 @@ mod tests {
         // Line 2 is "struct Crlf {}"; character 13 is right after the "{".
         let merged = crlf_text.replace("struct Crlf {}", "struct Crlf { // note}");
         let server_text = merged.replace("\r\n", "\n");
-        assert_eq!(rewritten["params"]["textDocument"]["version"], server_text.encode_utf16().count());
+        assert_eq!(
+            rewritten["params"]["textDocument"]["version"],
+            server_text.encode_utf16().count()
+        );
         // ...and both mirror copies are updated consistently: the raw keeps
         // CRLF (positions stay valid), `text` equals the server's copy.
         let docs_guard = lock(&docs);
@@ -816,7 +815,12 @@ mod tests {
             "method": "textDocument/didOpen",
             "params": { "textDocument": { "uri": uri, "languageId": "arkts", "version": 1, "text": "a\n" } }
         });
-        handle_client_message(&serde_json::to_vec(&open).unwrap(), &docs, &initialize_id, &openidea);
+        handle_client_message(
+            &serde_json::to_vec(&open).unwrap(),
+            &docs,
+            &initialize_id,
+            &openidea,
+        );
 
         // The client replaces the whole buffer with a CRLF version.
         let crlf = "struct X {}\r\nstruct Y {}\r\n";
@@ -835,7 +839,10 @@ mod tests {
         };
         let rewritten: Value = serde_json::from_slice(&forwarded).unwrap();
         let server_text = crlf.replace("\r\n", "\n");
-        assert_eq!(rewritten["params"]["textDocument"]["version"], server_text.encode_utf16().count());
+        assert_eq!(
+            rewritten["params"]["textDocument"]["version"],
+            server_text.encode_utf16().count()
+        );
         assert_eq!(rewritten["params"]["contentChanges"][0]["text"], crlf);
         let docs_guard = lock(&docs);
         let doc = docs_guard.get(uri).unwrap();

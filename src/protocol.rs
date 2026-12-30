@@ -126,9 +126,11 @@ pub fn initialize_body(body: &[u8]) -> Option<Vec<u8>> {
 pub fn did_open_body(body: &[u8], text: &str) -> Option<Vec<u8>> {
     let mut message: Value = serde_json::from_slice(body).ok()?;
     let version = text_version(text);
-    let document = message.pointer_mut("/params/textDocument")?.as_object_mut()?;
+    let document = message
+        .pointer_mut("/params/textDocument")?
+        .as_object_mut()?;
     document.insert("version".to_string(), json!(version));
-    Some(serde_json::to_vec(&message).ok()?)
+    serde_json::to_vec(&message).ok()
 }
 
 /// Body of a `textDocument/didChange` with `version` set to the length of the
@@ -143,9 +145,11 @@ pub fn did_change_body(body: &[u8], merged_text: &str) -> Option<Vec<u8>> {
         return None;
     }
     let version = text_version(merged_text);
-    let document = message.pointer_mut("/params/textDocument")?.as_object_mut()?;
+    let document = message
+        .pointer_mut("/params/textDocument")?
+        .as_object_mut()?;
     document.insert("version".to_string(), json!(version));
-    Some(serde_json::to_vec(&message).ok()?)
+    serde_json::to_vec(&message).ok()
 }
 
 #[cfg(test)]
@@ -222,7 +226,10 @@ mod tests {
         assert_eq!(version_of(&out), "let x = 1\n".len() as u64);
         // The change itself is forwarded as-is (range/text untouched).
         let message: Value = serde_json::from_slice(&out).unwrap();
-        assert_eq!(message["params"]["contentChanges"][0]["text"], "let x = 1\n");
+        assert_eq!(
+            message["params"]["contentChanges"][0]["text"],
+            "let x = 1\n"
+        );
     }
 
     #[test]
@@ -248,7 +255,7 @@ mod tests {
         assert_eq!(options["rootUri"], "file:///p");
         assert_eq!(options["lspServerWorkspacePath"], "file:///p");
         assert_eq!(options["modules"], json!([])); // client value preserved
-        // Client capabilities etc. untouched.
+                                                   // Client capabilities etc. untouched.
         assert_eq!(out["params"]["workspaceFolders"][0]["name"], "p");
     }
 

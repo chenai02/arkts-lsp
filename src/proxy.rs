@@ -23,6 +23,12 @@ use std::thread;
 
 struct DocState {
     language_id: String,
+    /// The text as the client sent it (CRLF intact). LSP positions and the
+    /// semantic-token offsets address this buffer.
+    raw: String,
+    /// The text as ace-server stores it: CRLF normalised to LF, exactly as
+    /// its `replaceSoftSpaceCharacter` does on every text it receives. This is
+    /// what the forwarded `version` is computed from.
     text: String,
     tokens: Option<Vec<highlight::Token>>,
 }
@@ -299,7 +305,7 @@ fn translate_client_body(body: &[u8], docs: &Docs) -> Option<Vec<u8>> {
     }
 }
 
-/// Record a newly opened document and return its text.
+/// Record a newly opened document and return the text ace-server will store.
 fn open_document(docs: &Docs, params: &Value) -> Option<String> {
     let Some(text_document) = params.get("textDocument") else {
         return None;
@@ -315,18 +321,27 @@ fn open_document(docs: &Docs, params: &Value) -> Option<String> {
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_string();
+    let normalized = protocol::normalize_line_endings(text);
     lock(docs).insert(
         uri.to_string(),
         DocState {
             language_id,
-            text: text.to_string(),
+            raw: text.to_string(),
+            text: normalized.clone(),
             tokens: None,
         },
     );
-    Some(text.to_string())
+    Some(normalized)
 }
 
-/// Apply a change list to the document mirror and return the merged text.
+/// Apply a change list to the document mirror and return the text ace-server
+/// will store afterwards.
+///
+/// Ranges are resolved against the raw buffer, because that is what the
+/// client's positions address. The resulting raw text is then normalised the
+/// same way the server normalises what it receives, so the mirror's `text`
+/// stays byte-identical to the server's copy — including for incremental
+/// edits, which the server also normalises after splicing.
 fn change_document(docs: &Docs, params: &Value) -> Option<String> {
     let Some(uri) = params.pointer("/textDocument/uri").and_then(Value::as_str) else {
         return None;
@@ -347,15 +362,16 @@ fn change_document(docs: &Docs, params: &Value) -> Option<String> {
                 let (Some(start), Some(end)) = (range.get("start"), range.get("end")) else {
                     continue;
                 };
-                let start = position_to_offset(&doc.text, start);
-                let end = position_to_offset(&doc.text, end);
-                if start <= end && end <= doc.text.len() {
-                    doc.text.replace_range(start..end, text);
+                let start = position_to_offset(&doc.raw, start);
+                let end = position_to_offset(&doc.raw, end);
+                if start <= end && end <= doc.raw.len() {
+                    doc.raw.replace_range(start..end, text);
                 }
             }
-            _ => doc.text = text.to_string(),
+            _ => doc.raw = text.to_string(),
         }
     }
+    doc.text = protocol::normalize_line_endings(&doc.raw);
     doc.tokens = None;
     Some(doc.text.clone())
 }
@@ -372,8 +388,10 @@ fn document_tokens(docs: &Docs, uri: &str) -> Vec<highlight::Token> {
         return Vec::new();
     };
     if doc.tokens.is_none() {
+        // Token offsets are shown in the editor's buffer, so tokenise the raw
+        // text rather than the server-normalised copy.
         doc.tokens = Some(if is_arkts_document(uri, &doc.language_id) {
-            highlight::tokenize(&doc.text)
+            highlight::tokenize(&doc.raw)
         } else {
             Vec::new()
         });
@@ -712,7 +730,7 @@ mod tests {
     }
 
     #[test]
-    fn crlf_documents_keep_raw_text_but_forward_normalised_versions() {
+    fn crlf_documents_mirror_the_server_text_and_keep_raw_for_ranges() {
         let docs: Docs = Arc::new(Mutex::new(HashMap::new()));
         let initialize_id = Mutex::new(None);
         let openidea = AtomicBool::new(false);
@@ -734,15 +752,25 @@ mod tests {
             panic!("didOpen should be forwarded with a rewritten body");
         };
         let rewritten: Value = serde_json::from_slice(&forwarded).unwrap();
-        // Version is the LF-normalised length, matching ace-server's
-        // replaceSoftSpaceCharacter; the text itself is forwarded untouched.
+        // Version is the length of the normalised text, matching what
+        // ace-server stores via replaceSoftSpaceCharacter; the frame's text
+        // itself is forwarded untouched for the server to normalise itself.
         let normalised_len = crlf_text.replace("\r\n", "\n").encode_utf16().count();
         assert_eq!(rewritten["params"]["textDocument"]["version"], normalised_len);
         assert_eq!(rewritten["params"]["textDocument"]["text"], crlf_text);
-        // The mirror keeps the raw CRLF text: LSP positions address it as-is.
-        assert_eq!(lock(&docs).get(uri).unwrap().text, crlf_text);
-
-        // An incremental edit on line 2 is resolved against the raw text...
+        // The mirror holds BOTH: the raw text for LSP positions, and the
+        // normalised text identical to the server's copy. They differ only
+        // in line endings. (Scope the guard: the next handle_client_message
+        // locks the same mutex.)
+        {
+            let docs_guard = lock(&docs);
+            let doc = docs_guard.get(uri).unwrap();
+            assert_eq!(doc.raw, crlf_text);
+            assert_eq!(doc.text, crlf_text.replace("\r\n", "\n"));
+            assert_eq!(doc.text.chars().filter(|c| *c != '\n').count(), doc.raw.chars().filter(|c| *c != '\r' && *c != '\n').count());
+        }
+ 
+         // An incremental edit on line 2 is resolved against the raw text...
         let change = json!({
             "jsonrpc": "2.0",
             "method": "textDocument/didChange",
@@ -765,12 +793,53 @@ mod tests {
         let rewritten: Value = serde_json::from_slice(&forwarded).unwrap();
         // Line 2 is "struct Crlf {}"; character 13 is right after the "{".
         let merged = crlf_text.replace("struct Crlf {}", "struct Crlf { // note}");
-        assert_eq!(
-            rewritten["params"]["textDocument"]["version"],
-            merged.replace("\r\n", "\n").encode_utf16().count()
-        );
-        // ...and the mirror now holds the raw merged text with CRLF intact.
-        assert_eq!(lock(&docs).get(uri).unwrap().text, merged);
-        assert!(merged.contains("\r\n"));
+        let server_text = merged.replace("\r\n", "\n");
+        assert_eq!(rewritten["params"]["textDocument"]["version"], server_text.encode_utf16().count());
+        // ...and both mirror copies are updated consistently: the raw keeps
+        // CRLF (positions stay valid), `text` equals the server's copy.
+        let docs_guard = lock(&docs);
+        let doc = docs_guard.get(uri).unwrap();
+        assert_eq!(doc.raw, merged);
+        assert_eq!(doc.text, server_text);
+        assert!(doc.raw.contains("\r\n"));
+        assert!(!doc.text.contains('\r'));
+    }
+
+    #[test]
+    fn full_text_did_change_normalises_crlf_on_entry() {
+        let docs: Docs = Arc::new(Mutex::new(HashMap::new()));
+        let initialize_id = Mutex::new(None);
+        let openidea = AtomicBool::new(false);
+        let uri = "file:///app/Full.ets";
+        let open = json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": uri, "languageId": "arkts", "version": 1, "text": "a\n" } }
+        });
+        handle_client_message(&serde_json::to_vec(&open).unwrap(), &docs, &initialize_id, &openidea);
+
+        // The client replaces the whole buffer with a CRLF version.
+        let crlf = "struct X {}\r\nstruct Y {}\r\n";
+        let change = json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didChange",
+            "params": { "textDocument": { "uri": uri, "version": 2 }, "contentChanges": [{ "text": crlf }] }
+        });
+        let ClientAction::ForwardBody(forwarded) = handle_client_message(
+            &serde_json::to_vec(&change).unwrap(),
+            &docs,
+            &initialize_id,
+            &openidea,
+        ) else {
+            panic!("didChange should be forwarded with a rewritten body");
+        };
+        let rewritten: Value = serde_json::from_slice(&forwarded).unwrap();
+        let server_text = crlf.replace("\r\n", "\n");
+        assert_eq!(rewritten["params"]["textDocument"]["version"], server_text.encode_utf16().count());
+        assert_eq!(rewritten["params"]["contentChanges"][0]["text"], crlf);
+        let docs_guard = lock(&docs);
+        let doc = docs_guard.get(uri).unwrap();
+        assert_eq!(doc.raw, crlf);
+        assert_eq!(doc.text, server_text);
     }
 }

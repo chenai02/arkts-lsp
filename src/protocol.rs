@@ -20,11 +20,12 @@
 //!
 //! 3. **Line endings.** Before storing or comparing any text ace-server runs
 //!    it through `replaceSoftSpaceCharacter`, which turns every `\r\n` into
-//!    `\n`. The version must therefore be the length of the *normalised*
-//!    text; a CRLF file would otherwise be one unit too long per line and
-//!    trip the length check. The bridge keeps the client's original text for
-//!    its own offset math (LSP positions address the raw buffer) and only
-//!    normalises when computing the version.
+//!    `\n` — on `didOpen`, on full-text changes and on the result of each
+//!    incremental splice. The bridge's document mirror therefore stores the
+//!    same normalised text (see `proxy::DocState::text`), so the two never
+//!    drift apart and the forwarded `version` is simply that text's length.
+//!    The client's raw text is kept separately for offset math and syntax
+//!    highlighting, since LSP positions address the raw buffer.
 //!
 //! The bridge keeps its own copy of every open document, so it can rewrite
 //! each `didOpen` / `didChange` into the shape ace-server expects and top up
@@ -41,19 +42,17 @@ const REQUIRED_OPTIONS: [&str; 3] = ["rootUri", "lspServerWorkspacePath", "modul
 pub const INTELLIJ_CLIENT_TYPE: &str = "intellij";
 
 /// ace-server's `replaceSoftSpaceCharacter`: CRLF becomes LF before the text
-/// is stored or measured. Lone `\r` is left alone, as in the original.
+/// is stored. Applied when text enters the document mirror so the mirror holds
+/// exactly what the server holds. Lone `\r` is left alone, as in the original.
 pub fn normalize_line_endings(text: &str) -> String {
     text.replace("\r\n", "\n")
 }
 
 /// Length of `text` in UTF-16 code units, which is what ace-server compares
-/// the version against (and what a JS `string.length` would report), after
-/// CRLF has been normalised the way the server does it.
+/// the version against (and what a JS `string.length` would report). The
+/// caller passes already-normalised text.
 pub fn text_version(text: &str) -> u64 {
-    normalize_line_endings(text)
-        .chars()
-        .map(char::len_utf16)
-        .sum::<usize>() as u64
+    text.chars().map(char::len_utf16).sum::<usize>() as u64
 }
 
 /// Rewrite an `initialize` body so ace-server accepts it.
@@ -171,18 +170,12 @@ mod tests {
     }
 
     #[test]
-    fn text_version_normalises_crlf_like_ace_server() {
-        // ace-server stores text through replaceSoftSpaceCharacter (`\r\n` → `\n`)
-        // and compares the version against that normalised text.
-        assert_eq!(text_version("a\r\nb\r\n"), 4);
-        assert_eq!(text_version("a\r\nb\r\n"), text_version("a\nb\n"));
-        // Each CRLF line costs exactly one unit.
-        let crlf = "struct A {\r\n  build() {}\r\n}\r\n";
-        assert_eq!(text_version(crlf), crlf.len() as u64 - 3);
-        // A lone CR is not touched by the server, so neither do we.
-        assert_eq!(text_version("a\rb"), 3);
-        // Mixed endings: only the CRLF pairs shrink.
-        assert_eq!(text_version("a\r\nb\nc\rd"), 7);
+    fn text_version_is_a_plain_length() {
+        // Normalisation happens when text enters the mirror, not here: the
+        // version is simply the length of the (already normalised) text.
+        let lf = "struct A {\n  build() {}\n}\n";
+        assert_eq!(text_version(lf), lf.len() as u64);
+        assert_eq!(text_version(&normalize_line_endings("a\r\nb\r\n")), 4);
     }
 
     #[test]
@@ -195,12 +188,12 @@ mod tests {
 
     #[test]
     fn did_change_version_uses_normalised_length_for_crlf() {
-        // The merged text is what the client sent (CRLF preserved); the version
-        // the server sees must be the LF-normalised length.
-        let merged = "let a = 1\r\nlet b = 2\r\n";
+        // The caller passes the mirror's normalised text, which is what the
+        // server stores; the version is its length.
+        let merged = normalize_line_endings("let a = 1\r\nlet b = 2\r\n");
         let body = br#"{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"file:///a.ets","version":2},"contentChanges":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"text":"x"}]}}"#;
-        let out = did_change_body(body, merged).unwrap();
-        assert_eq!(version_of(&out), merged.len() as u64 - 2);
+        let out = did_change_body(body, &merged).unwrap();
+        assert_eq!(version_of(&out), "let a = 1\nlet b = 2\n".len() as u64);
     }
 
     #[test]

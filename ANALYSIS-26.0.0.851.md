@@ -329,12 +329,13 @@ node D:\AI\workspace\arkts-lsp\.probe\probe2.mjs
 - `version` 改写为**新文本的 UTF-16 长度**（`didOpen` 用打开文本，`didChange` 用
   桥接层合并 `contentChanges` 后的全文），与 devecocli MCP 路径 `version: text.length`
   一致。`contentChanges` 本身原样转发。
-- 计算长度前先把 `\r\n` 规范化为 `\n`——ace-server 的
+- 文档镜像与服务端保持**同一份规范化文本**：ace-server 的
   `replaceSoftSpaceCharacter`（`de.replace(/\r\n/g, "\n")`）在 `didOpen`、全量同步和
-  增量拼接（`generateNewText`）三处都会先做这一步，再用规范化后的文本长度做校验；
-  不做同样处理的话 CRLF 文件每行会多算 1 个单元，仍会触发 forceReopen。桥接层的
-  文档镜像保留客户端原始文本（LSP `range` 按原始缓冲区定位），只在计算 version 时
-  规范化。
+  增量拼接（`generateNewText`，对每一段拼接结果都会做）三处都会先规范化再入库，
+  校验用的也是规范化后的长度。桥接层在文本入库时做同样的规范化，`version` 就是
+  镜像文本的长度；这样镜像与服务端永远是同一份文本，增量 `range` 的后续合并才不会
+  与服务端分叉。客户端的原始文本（含 `\r\n`）另存一份，供 LSP `range` 定位和语法
+  高亮使用——它们按编辑器缓冲区寻址。
 - `initialize` 带**非空** `initializationOptions` 时补齐 `clientType: "intellij"` 及
   可从请求推导的 `rootUri` / `lspServerWorkspacePath`；未带 options 时保持原样，让
   服务端按 `--projectPath` 自动生成（即 §2 描述的 851 默认路径）。

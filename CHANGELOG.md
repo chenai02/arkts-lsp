@@ -13,9 +13,12 @@
   length of the resulting text (the same convention devecocli's own MCP path
   uses), computed from the document mirror it already keeps. This makes
   diagnostics refresh on every edit regardless of the DevEco Studio version.
-  The length is taken after normalising CRLF to LF, exactly as ace-server does
-  before measuring, so Windows-style files no longer trip the length check by
-  one unit per line; the editor's raw text and edit ranges are left untouched.
+  The mirror keeps the same normalised text ace-server stores (CRLF → LF on
+  `didOpen`, full-text changes and after every incremental splice, as its
+  `replaceSoftSpaceCharacter` does), so the two never drift apart and
+  Windows-style files no longer trip the length check by one unit per line.
+  The client's raw text is kept separately so LSP edit ranges and syntax
+  highlighting still address the editor's buffer.
 - `initialize` requests that carry non-empty `initializationOptions` are
   topped up with `clientType: "intellij"` and, when derivable from the
   request, `rootUri` / `lspServerWorkspacePath`; ace-server refuses to start

@@ -710,4 +710,67 @@ mod tests {
         ));
         assert!(lock(&docs).is_empty());
     }
+
+    #[test]
+    fn crlf_documents_keep_raw_text_but_forward_normalised_versions() {
+        let docs: Docs = Arc::new(Mutex::new(HashMap::new()));
+        let initialize_id = Mutex::new(None);
+        let openidea = AtomicBool::new(false);
+        let uri = "file:///app/Crlf.ets";
+        // A Windows-checkout file: every line ends in CRLF.
+        let crlf_text = "@Entry\r\n@Component\r\nstruct Crlf {}\r\n";
+
+        let open = json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": uri, "languageId": "arkts", "version": 1, "text": crlf_text } }
+        });
+        let ClientAction::ForwardBody(forwarded) = handle_client_message(
+            &serde_json::to_vec(&open).unwrap(),
+            &docs,
+            &initialize_id,
+            &openidea,
+        ) else {
+            panic!("didOpen should be forwarded with a rewritten body");
+        };
+        let rewritten: Value = serde_json::from_slice(&forwarded).unwrap();
+        // Version is the LF-normalised length, matching ace-server's
+        // replaceSoftSpaceCharacter; the text itself is forwarded untouched.
+        let normalised_len = crlf_text.replace("\r\n", "\n").encode_utf16().count();
+        assert_eq!(rewritten["params"]["textDocument"]["version"], normalised_len);
+        assert_eq!(rewritten["params"]["textDocument"]["text"], crlf_text);
+        // The mirror keeps the raw CRLF text: LSP positions address it as-is.
+        assert_eq!(lock(&docs).get(uri).unwrap().text, crlf_text);
+
+        // An incremental edit on line 2 is resolved against the raw text...
+        let change = json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didChange",
+            "params": {
+                "textDocument": { "uri": uri, "version": 2 },
+                "contentChanges": [{
+                    "range": { "start": { "line": 2, "character": 13 }, "end": { "line": 2, "character": 13 } },
+                    "text": " // note"
+                }]
+            }
+        });
+        let ClientAction::ForwardBody(forwarded) = handle_client_message(
+            &serde_json::to_vec(&change).unwrap(),
+            &docs,
+            &initialize_id,
+            &openidea,
+        ) else {
+            panic!("didChange should be forwarded with a rewritten body");
+        };
+        let rewritten: Value = serde_json::from_slice(&forwarded).unwrap();
+        // Line 2 is "struct Crlf {}"; character 13 is right after the "{".
+        let merged = crlf_text.replace("struct Crlf {}", "struct Crlf { // note}");
+        assert_eq!(
+            rewritten["params"]["textDocument"]["version"],
+            merged.replace("\r\n", "\n").encode_utf16().count()
+        );
+        // ...and the mirror now holds the raw merged text with CRLF intact.
+        assert_eq!(lock(&docs).get(uri).unwrap().text, merged);
+        assert!(merged.contains("\r\n"));
+    }
 }

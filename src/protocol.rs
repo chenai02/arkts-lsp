@@ -18,6 +18,14 @@
 //!    standard entry point fills all of that in from `--projectPath` /
 //!    `--sdkPath` *only when the client sent nothing*.
 //!
+//! 3. **Line endings.** Before storing or comparing any text ace-server runs
+//!    it through `replaceSoftSpaceCharacter`, which turns every `\r\n` into
+//!    `\n`. The version must therefore be the length of the *normalised*
+//!    text; a CRLF file would otherwise be one unit too long per line and
+//!    trip the length check. The bridge keeps the client's original text for
+//!    its own offset math (LSP positions address the raw buffer) and only
+//!    normalises when computing the version.
+//!
 //! The bridge keeps its own copy of every open document, so it can rewrite
 //! each `didOpen` / `didChange` into the shape ace-server expects and top up
 //! any client-provided options, keeping the editor on plain LSP.
@@ -32,10 +40,20 @@ const REQUIRED_OPTIONS: [&str; 3] = ["rootUri", "lspServerWorkspacePath", "modul
 /// defaults (the bundled DevEco configuration uses the same value).
 pub const INTELLIJ_CLIENT_TYPE: &str = "intellij";
 
+/// ace-server's `replaceSoftSpaceCharacter`: CRLF becomes LF before the text
+/// is stored or measured. Lone `\r` is left alone, as in the original.
+pub fn normalize_line_endings(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
 /// Length of `text` in UTF-16 code units, which is what ace-server compares
-/// the version against (and what a JS `string.length` would report).
+/// the version against (and what a JS `string.length` would report), after
+/// CRLF has been normalised the way the server does it.
 pub fn text_version(text: &str) -> u64 {
-    text.chars().map(char::len_utf16).sum::<usize>() as u64
+    normalize_line_endings(text)
+        .chars()
+        .map(char::len_utf16)
+        .sum::<usize>() as u64
 }
 
 /// Rewrite an `initialize` body so ace-server accepts it.
@@ -150,6 +168,39 @@ mod tests {
         // '😀' is one char, two UTF-16 units.
         assert_eq!(text_version("a😀b"), 4);
         assert_eq!(text_version("中文"), 2);
+    }
+
+    #[test]
+    fn text_version_normalises_crlf_like_ace_server() {
+        // ace-server stores text through replaceSoftSpaceCharacter (`\r\n` → `\n`)
+        // and compares the version against that normalised text.
+        assert_eq!(text_version("a\r\nb\r\n"), 4);
+        assert_eq!(text_version("a\r\nb\r\n"), text_version("a\nb\n"));
+        // Each CRLF line costs exactly one unit.
+        let crlf = "struct A {\r\n  build() {}\r\n}\r\n";
+        assert_eq!(text_version(crlf), crlf.len() as u64 - 3);
+        // A lone CR is not touched by the server, so neither do we.
+        assert_eq!(text_version("a\rb"), 3);
+        // Mixed endings: only the CRLF pairs shrink.
+        assert_eq!(text_version("a\r\nb\nc\rd"), 7);
+    }
+
+    #[test]
+    fn normalize_line_endings_matches_server_semantics() {
+        assert_eq!(normalize_line_endings("a\r\nb"), "a\nb");
+        assert_eq!(normalize_line_endings("a\nb"), "a\nb");
+        assert_eq!(normalize_line_endings("a\rb"), "a\rb");
+        assert_eq!(normalize_line_endings("\r\n\r\n"), "\n\n");
+    }
+
+    #[test]
+    fn did_change_version_uses_normalised_length_for_crlf() {
+        // The merged text is what the client sent (CRLF preserved); the version
+        // the server sees must be the LF-normalised length.
+        let merged = "let a = 1\r\nlet b = 2\r\n";
+        let body = br#"{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"file:///a.ets","version":2},"contentChanges":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"text":"x"}]}}"#;
+        let out = did_change_body(body, merged).unwrap();
+        assert_eq!(version_of(&out), merged.len() as u64 - 2);
     }
 
     #[test]

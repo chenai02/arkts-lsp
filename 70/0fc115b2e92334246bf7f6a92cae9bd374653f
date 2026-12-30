@@ -1,0 +1,38 @@
+.github/release-notes/v0.4.0.md
+  h_677957ad5aa2e4 20
+  s_3479d74bbf2a9a::t_7d27f6710f8207 1-19,21-27
+CHANGELOG.md
+  h_677957ad5aa2e4 3-6,11-25,32-43
+Cargo.lock
+  h_677957ad5aa2e4 31
+Cargo.toml
+  h_677957ad5aa2e4 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.16",
+  "base_commit_sha": "700fc115b2e92334246bf7f6a92cae9bd374653f",
+  "prompts": {},
+  "humans": {
+    "h_677957ad5aa2e4": {
+      "author": "chenai02 <chenai02@users.noreply.github.com>",
+      "overridden": {
+        "s_3479d74bbf2a9a": 1
+      }
+    }
+  },
+  "sessions": {
+    "s_3479d74bbf2a9a": {
+      "agent_id": {
+        "tool": "deepseek-harness",
+        "id": "session-5cb09ebc-a4ab-497e-8289-20e43699a069",
+        "model": "glm-5.3"
+      },
+      "human_author": "chenai02 <chenai02@users.noreply.github.com>",
+      "custom_attributes": {
+        "stats_models": {"volcengine/glm-5.4":{"additions":27,"traces":["t_7d27f6710f8207","t_037361335de528","t_12cc450ef209f0","t_1803dcd5f8da10","t_20a07dd7ea0757","t_3f2b81dfc26d2f","t_419678f9b39625","t_42029bc13709eb","t_432b5a6b69de91","t_4d145cc1b84a3f","t_4d96129c1ae46a","t_5c527846558614","t_63d9e7d756fd8b","t_66794925efc871","t_6b1b3b54ca9a35","t_7323f0c323761b","t_79143b8c9dc99d","t_7d01ec6ab5078d","t_8e570bccc67209","t_914fc3b08fb72b","t_922f3f5c2a1d65","t_9340eb15742a11","t_9528b1291ccd69","t_a4eb5c1d14af12","t_a83c88c17e25e5","t_aee21790b307f7","t_afe1b1ee702449","t_b082f7fb5f0e54","t_b42e0d0f026165","t_b595f3b14baf39","t_b790c9ed18d55d","t_b99ab551397fcb","t_c1e40d3d4b4d1e","t_ca4602e04a401c","t_d70827b24f57ee","t_d86c8832a8a294","t_da2b0f7aa78607","t_eaa7f4d8a3d3a4","t_eef85336971f14","t_efcaa786b375e9","t_ff1427e5caefdd"]}},
+        "stats_total_additions": 27
+      }
+    }
+  }
+}
